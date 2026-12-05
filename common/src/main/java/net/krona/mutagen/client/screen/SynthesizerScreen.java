@@ -64,6 +64,16 @@ public class SynthesizerScreen extends MachineScreen<SynthesizerMenu> {
             return new Status(Component.translatable("mutagen.synthesizer.needs_research", (int) Research.GENES),
                     0xFFB03030);
         }
+        if (strain.parent().isPresent()) {
+            Strain.Parent parent = strain.parent().get();
+            if (ClientKnowledge.research(parent.strain()) < parent.research()) {
+                Strain parentStrain = Strains.get(parent.strain());
+                Component name = parentStrain == null ? Component.literal(parent.strain().toString())
+                        : parentStrain.displayName();
+                return new Status(Component.translatable("mutagen.synthesizer.needs_parent",
+                        (int) parent.research(), name), 0xFFB03030);
+            }
+        }
         Strain.Synthesis synthesis = strain.synthesis();
         ItemStack catalyst = menu.machineItem(SynthesizerBlockEntity.SLOT_CATALYST);
         if (!catalyst.is(synthesis.catalyst()) || catalyst.getCount() < synthesis.catalystCount()) {

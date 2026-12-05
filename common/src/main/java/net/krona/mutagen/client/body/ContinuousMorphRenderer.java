@@ -17,8 +17,12 @@ import java.util.List;
 public final class ContinuousMorphRenderer {
     private ContinuousMorphRenderer() {}
 
-    public static void render(PlayerModel<?> model, AbstractClientPlayer player, Strain strain, float progress,
-                              BodyMorph.Frame frame, PoseStack pose, MultiBufferSource buffers, int light) {
+    /** Inputs shared by every bone of one draw: the infection atlas, the creature texture and the cores. */
+    private record Mesh(MorphPlan plan, MorphCuboid.Core[] cores, MorphCuboid.Surface[] destination,
+                        net.minecraft.resources.ResourceLocation atlas, net.minecraft.resources.ResourceLocation fur) {}
+
+    @org.jetbrains.annotations.Nullable
+    private static Mesh mesh(PlayerModel<?> model, AbstractClientPlayer player, Strain strain, float progress) {
         MorphPlan plan = MorphPlan.of(strain);
         int count = Strain.Bone.values().length;
         ModelPart.Cube[] source = new ModelPart.Cube[count];
@@ -32,12 +36,106 @@ public final class ContinuousMorphRenderer {
         }
         var atlas=InfectionTextures.continuousMorph(player,strain,progress,source,destination);
         var fur=FullFormRenderer.textureOf(strain.entityType(),player.level());
-        if (atlas == null || fur == null) return;
-        var coreType=RenderType.entityCutoutNoCull(atlas);
+        if (atlas == null || fur == null) return null;
+        return new Mesh(plan, cores, destination, atlas, fur);
+    }
+
+    public static void render(PlayerModel<?> model, AbstractClientPlayer player, Strain strain, float progress,
+                              BodyMorph.Frame frame, PoseStack pose, MultiBufferSource buffers, int light) {
+        Mesh mesh = mesh(model, player, strain, progress);
+        if (mesh == null) return;
+        MorphPlan plan = mesh.plan();
+        MorphCuboid.Core[] cores = mesh.cores();
+        var fur = mesh.fur();
         for (Strain.Bone bone : Strain.Bone.values()) {
+            drawBone(model, player, strain, progress, frame, bone, mesh, pose, buffers, light);
+        }
+        List<MorphPlan.Target> grown=plan.grown();
+        for(int i=0;i<grown.size();i++) {
+            var part=grown.get(i);
+            if(part==ContinuousMorph.target(strain,plan,Strain.Bone.BODY)) continue;
+            var own=frame.grown(i);
+            float t=MorphSequence.growth(strain,part,progress);
+            if(own==null||t<=0.001F) continue;
+            Strain.Bone parent=part.part().bone();
+            Matrix4f parentGoal=frame.goal(parent);
+            var current=BodyMorph.bone(model,parent);
+            float[] pivot=frame.pivot(parent);
+            if(detached(part.box())) {
+                Box volume=parent==Strain.Bone.BODY?carrierShape(strain,model,frame,cores[parent.ordinal()],progress):frame.shape(parent);
+                // The whole volume reaches further back than the torso until the body has fused.
+                if(strain.profile().equals("guardian") && part.box().minZ()>0) volume=new Box(volume.minX(),volume.minY(),
+                        volume.minZ(),volume.maxX(),volume.maxY(),frame.shape(parent).maxZ());
+                drawDetached(part,volume,
+                        cores[parent.ordinal()],parentGoal,own,pivot,Poses.rotation(current),t,pose,
+                        buffers.getBuffer(RenderType.entityCutoutNoCull(fur)),light);
+                continue;
+            }
+            Matrix4f transform=ContinuousMorph.profile(strain).equals("blaze")?orbit(own,t):attachment(cores[parent.ordinal()].box(), parent==Strain.Bone.BODY?carrierShape(strain,model,frame,cores[parent.ordinal()],progress):frame.shape(parent),
+                    new Vector3f(pivot[0],pivot[1],pivot[2]),Poses.rotation(current),parentGoal,own,t);
+            pose.pushPose();
+            pose.mulPose(transform);
+            // The transform already includes the part's root pose. Draw only its cubes and descendants.
+            drawLocal(part.model(),pose,buffers.getBuffer(RenderType.entityCutoutNoCull(fur)),light);
+            pose.popPose();
+        }
+        shell(model,player,strain,progress,frame,mesh,pose,buffers,light);
+    }
+
+    /**
+     * Extra layers of a body that all six bones merged into, such as the slime's jelly. They cover the whole
+     * volume, so draw them once around the torso, after everything inside them.
+     */
+    private static void shell(PlayerModel<?> model, AbstractClientPlayer player, Strain strain, float progress,
+                              BodyMorph.Frame frame, Mesh mesh, PoseStack pose, MultiBufferSource buffers, int light) {
+        Strain.Bone bone=Strain.Bone.BODY;
+        if(ContinuousMorph.builtIn(strain) || !ContinuousMorph.merged(strain,bone) || frame.shape(bone)==null) return;
+        float growth=MorphSequence.window(Infection.overall(progress),0.15F,0.90F);
+        int alpha=java.lang.Math.round(255*growth);
+        if(alpha<4) return;
+        MorphPlan.Target target=ContinuousMorph.target(strain,mesh.plan(),bone);
+        MorphCuboid.Core core=mesh.cores()[bone.ordinal()];
+        Box.Fit fit=core.box().fit(carrierShape(strain,model,frame,core,progress));
+        float[] pivot=frame.pivot(bone);
+        for(int i=0;i<strain.body().overlays().size() && i<target.overlays().size();i++) {
+            ModelPart part=target.overlays().get(i).orElse(null);
+            if(part==null) continue;
+            var overlay=strain.body().overlays().get(i);
+            var type=overlay.emissive()?RenderType.eyes(overlay.texture()):RenderType.entityTranslucent(overlay.texture());
+            pose.pushPose();
+            pose.translate(pivot[0]/16F,pivot[1]/16F,pivot[2]/16F);
+            pose.mulPose(Poses.rotation(BodyMorph.bone(model,bone)));
+            pose.translate(fit.offset().x/16F,fit.offset().y/16F,fit.offset().z/16F);
+            pose.scale(fit.scale().x,fit.scale().y,fit.scale().z);
+            pose.mulPose(core.relative().invert());
+            for(var cube:((ModelPartAccessor)(Object)part).mutagen$getCubes())
+                cube.compile(pose.last(),buffers.getBuffer(type),light,OverlayTexture.NO_OVERLAY,alpha<<24|0xFFFFFF);
+            pose.popPose();
+        }
+    }
+
+    /**
+     * Draw one bone of the mesh, for the first-person arm. It uses the same atlas, so the arm in the hand
+     * shows the same shape and the same infected pixels as the arm seen from outside.
+     */
+    public static void renderBone(PlayerModel<?> model, AbstractClientPlayer player, Strain strain, float progress,
+                                  BodyMorph.Frame frame, Strain.Bone bone, PoseStack pose,
+                                  MultiBufferSource buffers, int light) {
+        Mesh mesh = mesh(model, player, strain, progress);
+        if (mesh != null) drawBone(model, player, strain, progress, frame, bone, mesh, pose, buffers, light);
+    }
+
+    private static void drawBone(PlayerModel<?> model, AbstractClientPlayer player, Strain strain, float progress,
+                                 BodyMorph.Frame frame, Strain.Bone bone, Mesh mesh, PoseStack pose,
+                                 MultiBufferSource buffers, int light) {
+        MorphPlan plan = mesh.plan();
+        MorphCuboid.Core[] cores = mesh.cores();
+        MorphCuboid.Surface[] destination = mesh.destination();
+        var fur = mesh.fur();
+        var coreType = RenderType.entityCutoutNoCull(mesh.atlas());
             int i=bone.ordinal();
             Box shape=frame.shape(bone);
-            if(shape == null) continue;
+            if(shape == null) return;
             var corners=destination[i].vertices();
             Box target=destination[i].box();
             float[] pivot=frame.pivot(bone);
@@ -54,9 +152,10 @@ public final class ContinuousMorphRenderer {
                         Infection.bonePhase(strain,bone,progress),overlay.texture(),layer+1);
                 if(texture==null) continue;
                 var type=overlay.emissive()?RenderType.eyes(texture):RenderType.entityTranslucent(texture);
-                emit(() -> buffers.getBuffer(type),pose,target,shape,MorphCuboid.rotate(MorphCuboid.surface(overlayCore.cube(),overlayCore.box()),
-                        CompactMorph.alignment(ContinuousMorph.profile(strain),bone,cores[i].box()).conjugate()).vertices(),-1,light,
-                        -1);
+                var layerCorners=MorphCuboid.rotate(MorphCuboid.surface(overlayCore.cube(),overlayCore.box()),
+                        CompactMorph.alignment(ContinuousMorph.profile(strain),bone,cores[i].box()).conjugate()).vertices();
+                Box layerBox=MorphCuboid.bounds(layerCorners);
+                emit(() -> buffers.getBuffer(type),pose,layerBox,around(target,shape,layerBox),layerCorners,-1,light,-1);
             }
             float features=MorphSequence.window(Infection.overall(progress),0.12F,0.88F);
             if(ContinuousMorph.merged(strain,bone)) features=MorphSequence.window(
@@ -73,26 +172,20 @@ public final class ContinuousMorphRenderer {
                 pose.popPose();
             }
             pose.popPose();
-        }
-        List<MorphPlan.Target> grown=plan.grown();
-        for(int i=0;i<grown.size();i++) {
-            var part=grown.get(i);
-            if(part==ContinuousMorph.target(strain,plan,Strain.Bone.BODY)) continue;
-            var own=frame.grown(i);
-            float t=MorphSequence.growth(strain,part,progress);
-            if(own==null||t<=0.001F) continue;
-            Strain.Bone parent=part.part().bone();
-            Matrix4f parentGoal=frame.goal(parent);
-            var current=BodyMorph.bone(model,parent);
-            float[] pivot=frame.pivot(parent);
-            Matrix4f transform=attachment(cores[parent.ordinal()].box(), parent==Strain.Bone.BODY?carrierShape(strain,model,frame,cores[parent.ordinal()],progress):frame.shape(parent),
-                    new Vector3f(pivot[0],pivot[1],pivot[2]),Poses.rotation(current),parentGoal,own,t);
-            pose.pushPose();
-            pose.mulPose(transform);
-            // The transform already includes the part's root pose. Draw only its cubes and descendants.
-            drawLocal(part.model(),pose,buffers.getBuffer(RenderType.entityCutoutNoCull(fur)),light);
-            pose.popPose();
-        }
+    }
+
+    /**
+     * Put a clothing layer around a limb that is still changing. The gap between cloth and limb keeps its size
+     * in pixels and never exceeds it, so a stray's sleeve does not balloon around a human arm.
+     */
+    private static Box around(Box target, Box shape, Box layer) {
+        Vector3f from=target.size(), to=shape.size();
+        float x=java.lang.Math.min(1,to.x/from.x)*java.lang.Math.min(1,from.x/to.x);
+        float y=java.lang.Math.min(1,to.y/from.y)*java.lang.Math.min(1,from.y/to.y);
+        float z=java.lang.Math.min(1,to.z/from.z)*java.lang.Math.min(1,from.z/to.z);
+        return new Box(shape.minX()+(layer.minX()-target.minX())*x,shape.minY()+(layer.minY()-target.minY())*y,
+                shape.minZ()+(layer.minZ()-target.minZ())*z,shape.maxX()+(layer.maxX()-target.maxX())*x,
+                shape.maxY()+(layer.maxY()-target.maxY())*y,shape.maxZ()+(layer.maxZ()-target.maxZ())*z);
     }
 
     private static Box carrierShape(Strain strain, PlayerModel<?> model, BodyMorph.Frame frame,
@@ -111,17 +204,60 @@ public final class ContinuousMorphRenderer {
         return Box.of(model.body).lerp(core.box().times(Poses.scale(goal)),t);
     }
 
+    /** Parts such as slime eyes keep their pivot at the model origin, far from their own cubes. */
+    private static boolean detached(Box box) {
+        return box.minX()>8 || box.maxX()<-8 || box.minY()>8 || box.maxY()<-8 || box.minZ()>8 || box.maxZ()<-8;
+    }
+
+    /** Place such a part by its cubes inside the parent's current volume, and grow it around its own centre. */
+    private static void drawDetached(MorphPlan.Target part, Box shape, MorphCuboid.Core core, Matrix4f parentGoal,
+                                     Matrix4f own, float[] pivot, Quaternionf rotation, float growth, PoseStack pose,
+                                     com.mojang.blaze3d.vertex.VertexConsumer vertices, int light) {
+        Box.Fit fit=core.box().fit(shape);
+        Vector3f center=part.box().center().div(16);
+        Matrix4f place=new Matrix4f(parentGoal).mul(core.relative());
+        float scale=Poses.scale(place);
+        Matrix4f relative=place.invert().mul(own);
+        // A guardian's tail starts outside the body: it must come out of the surface, not appear behind it.
+        Vector3f at=JointMorph.grownAt(core.box().times(scale),shape,
+                relative.transformPosition(new Vector3f(center)).mul(16*scale),
+                new Vector3f(fit.scale()).div(scale).mul(growth)).div(16);
+        pose.pushPose();
+        pose.translate(pivot[0]/16F,pivot[1]/16F,pivot[2]/16F);
+        pose.mulPose(rotation);
+        pose.translate(at.x,at.y,at.z);
+        pose.scale(fit.scale().x,fit.scale().y,fit.scale().z);
+        pose.mulPose(relative.setTranslation(0,0,0));
+        pose.scale(growth,growth,growth);
+        pose.translate(-center.x,-center.y,-center.z);
+        drawLocal(part.model(),pose,vertices,light);
+        pose.popPose();
+    }
+
     public static Matrix4f attachment(Box parentBox, Box shape, Vector3f pivot, Quaternionf rotation,
                                       Matrix4f parentGoal, Matrix4f own, float growth) {
-        Box.Fit fit=parentBox.times(Poses.scale(parentGoal)).fit(shape);
-        Matrix4f relative=parentGoal.invert(new Matrix4f()).mul(own);
-        Matrix4f placed=new Matrix4f().translate(pivot.x/16F,pivot.y/16F,pivot.z/16F)
-                .rotate(rotation).translate(fit.offset().x/16F,fit.offset().y/16F,fit.offset().z/16F)
-                .scale(fit.scale()).scale(Poses.scale(parentGoal)).mul(relative);
+        return attachment(parentBox,new Quaternionf(),shape,pivot,rotation,parentGoal,own,growth);
+    }
+
+    /** {@code parentBox} is in bone coordinates, as given by {@link MorphPlan.Target#aligned}. */
+    public static Matrix4f attachment(Box parentBox, Quaternionf align, Box shape, Vector3f pivot, Quaternionf rotation,
+                                      Matrix4f parentGoal, Matrix4f own, float growth) {
+        float scale=Poses.scale(parentGoal);
+        Quaternionf unaligned=new Quaternionf(align).conjugate();
+        Vector3f relative=unaligned.transform(Poses.pivot(parentGoal.invert(new Matrix4f()).mul(own)).mul(scale));
+        Vector3f place=rotation.transform(JointMorph.grownAt(parentBox.times(scale),shape,relative,growth)).add(pivot);
         // Position follows the pelvis, without transmitting its nonuniform scale into the tail's orientation.
-        return new Matrix4f().translation(placed.getTranslation(new Vector3f()))
-                .rotate(new Quaternionf(rotation).mul(Poses.rotation(parentGoal).conjugate()).mul(Poses.rotation(own)))
+        return new Matrix4f().translation(place.div(16))
+                .rotate(new Quaternionf(rotation).mul(unaligned).mul(Poses.rotation(parentGoal).conjugate()).mul(Poses.rotation(own)))
                 .scale(Poses.scale(own)*growth);
+    }
+
+    /** Blaze rods circle the whole body rather than hang on it. They leave the chest and widen to their orbit. */
+    private static Matrix4f orbit(Matrix4f own, float growth) {
+        Vector3f place=own.getTranslation(new Vector3f());
+        float radius=0.35F+0.65F*growth;
+        return new Matrix4f().translation(place.x*radius,place.y,place.z*radius)
+                .rotate(Poses.rotation(own)).scale(Poses.scale(own)*growth);
     }
 
     public static void emit(java.util.function.Supplier<com.mojang.blaze3d.vertex.VertexConsumer> buffer, PoseStack pose,

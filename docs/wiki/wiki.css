@@ -69,3 +69,38 @@
   .wiki-cards { grid-template-columns: 1fr; }
   .wiki th, .wiki td { padding-inline: .3rem; }
 }
+
+/* Strains */
+.strain-toc { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .5rem; }
+.strain-toc a { display: flex; align-items: center; gap: .6rem; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--panel); color: var(--ink); font-size: .93rem; font-weight: 650; line-height: 1.2; text-decoration: none; }
+.strain-toc a:hover { border-color: var(--accent); }
+.strain-toc img { flex: none; width: 1.9rem; image-rendering: pixelated; }
+.wiki-article.strain-entries { max-width: none; border-bottom: 0; }
+.strain-entry { overflow: hidden; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); }
+.strain-entry:target { border-color: var(--accent); }
+.strain-entry header { display: grid; grid-template-columns: 13rem minmax(0, 1fr); align-items: center; border-bottom: 1px solid var(--line); }
+.strain-entry header img { width: 100%; height: 100%; max-height: 11rem; padding: .8rem; object-fit: contain; background: radial-gradient(circle at 50% 62%, color-mix(in srgb, var(--c) 50%, #5f8270), #141f19 80%); }
+.strain-entry header > div { padding: 1.1rem 1.3rem; }
+.strain-entry h3 { font-size: 1.6rem; letter-spacing: -.03em; }
+.strain-entry header p { margin-top: .45rem; color: var(--muted); }
+.strain-entry header .strain-meta { font-size: .9rem; }
+.strain-entry > h4, .strain-traits h4 { margin: 0 0 .55rem; font-size: 1rem; }
+.strain-traits { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem 2rem; padding: 1.2rem 1.3rem .4rem; }
+.strain-traits ul, .ability-list { margin: 0; padding: 0; list-style: none; }
+.strain-traits li { display: grid; grid-template-columns: 2rem 1fr; line-height: 1.45; }
+.strain-traits .roman { color: #7f988a; font-size: .85rem; line-height: 1.7; }
+.strain-entry > h4 { padding: 1rem 1.3rem 0; }
+.ability-list { display: grid; gap: .8rem; padding: 0 1.3rem 1.3rem; }
+.wiki-article .ability-list li { display: grid; grid-template-columns: 2.2rem minmax(0, 1fr); align-items: start; margin: 0; }
+.ability-list small { display: block; color: var(--muted); }
+@media (max-width: 44rem) {
+  .strain-entry header, .strain-traits { grid-template-columns: 1fr; }
+}
+.ability-list kbd { justify-self: start; }
+
+.stage-strip { margin: 0; padding: .9rem 1.3rem 1rem; border-bottom: 1px solid var(--line); }
+.stage-strip figcaption { margin-bottom: .5rem; color: var(--muted, inherit); font-size: .85rem; text-transform: uppercase; letter-spacing: .08em; }
+.stage-strip ol { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.stage-strip li { display: grid; justify-items: center; gap: .2rem; padding: .3rem 0 .4rem; overflow: hidden; border-radius: .6rem; background: radial-gradient(circle at 50% 70%, color-mix(in srgb, var(--c) 30%, transparent), transparent 75%); }
+.stage-strip img { width: 100%; max-width: 8rem; height: auto; }
+.stage-strip span { font-weight: 700; font-size: .85rem; }

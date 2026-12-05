@@ -26,6 +26,13 @@ tasks.register('verifyGameplay', JavaExec) {
     workingDir = rootProject.projectDir
 }
 
+tasks.register('verifyConfig', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'ConfigFileCheck'
+    workingDir = rootProject.projectDir
+}
+
 tasks.register('verifyCreatureMotion', JavaExec) {
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath

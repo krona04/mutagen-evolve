@@ -6,7 +6,8 @@ public final class CreatureKinematics {
 
     public static boolean nonHuman(String strain) {
         return switch (strain) {
-            case "wolf", "spider", "cave_spider", "creeper", "guardian", "bee", "phantom", "blaze" -> true;
+            case "wolf", "cat", "spider", "cave_spider", "creeper", "guardian", "bee", "phantom", "blaze",
+                    "slime", "magma_cube" -> true;
             default -> false;
         };
     }
@@ -24,6 +25,10 @@ public final class CreatureKinematics {
         public float walkPosition, walkSpeed, walkSpeedOld;
         public float tail, tailOld, spikes = 1, spikesOld = 1;
         public float airborne, airborneOld;
+        /** Slime squash and stretch: negative after landing, positive after takeoff. */
+        public float squish, squishOld;
+        private float squishTarget;
+        private boolean grounded = true;
         private float tailSpeed = 0.125F;
         private String form;
 
@@ -42,6 +47,17 @@ public final class CreatureKinematics {
             tailOld = tail;
             spikesOld = spikes;
             airborneOld = airborne;
+            squishOld = squish;
+            if (reset) {
+                squish = squishOld = squishTarget = 0;
+            } else {
+                // The same spring as the vanilla slime's own tick.
+                squish += (squishTarget - squish) * 0.5F;
+                if (ground && !grounded) squishTarget = -0.5F;
+                else if (!ground && grounded) squishTarget = 1;
+                squishTarget *= strain.equals("magma_cube") ? 0.9F : 0.6F;
+            }
+            grounded = ground;
             float flight = ground || water ? 0 : 1;
             if (reset) airborne = airborneOld = flight;
             else airborne += (flight - airborne) * .35F;
@@ -50,10 +66,11 @@ public final class CreatureKinematics {
             if (reset) dx = dy = dz = 0;
             double horizontal = Math.sqrt(dx * dx + dz * dz);
             double speed = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            boolean directional = nonHuman(strain) && !strain.equals("creeper") && !strain.equals("blaze");
+            boolean directional = nonHuman(strain) && !strain.equals("creeper") && !strain.equals("blaze")
+                    && !strain.equals("slime") && !strain.equals("magma_cube");
             float desired = directional && horizontal > 0.005
                     ? (float)Math.toDegrees(Math.atan2(-dx, dz)) : lookYaw;
-            bodyYaw = turn(bodyYaw, desired, strain.equals("wolf") ? 10 : 7);
+            bodyYaw = turn(bodyYaw, desired, strain.equals("wolf") || strain.equals("cat") ? 10 : 7);
             if (!directional) bodyYaw = lookYaw;
 
             boolean flyingBody = strain.equals("phantom") || strain.equals("bee");
@@ -69,7 +86,7 @@ public final class CreatureKinematics {
             float targetWalk = ground && !water ? (float)Math.min(1, horizontal * 4) : 0;
             walkSpeed += (targetWalk - walkSpeed) * 0.4F;
             float stride = switch (strain) {
-                case "wolf" -> 1.3F;
+                case "wolf", "cat" -> 1.3F;
                 case "spider", "cave_spider" -> 1.15F;
                 case "creeper" -> 1.2F;
                 default -> 1;

@@ -34,6 +34,7 @@ import net.minecraft.world.level.block.Block;
 import net.krona.mutagen.mutation.Restrictions;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
@@ -96,6 +97,13 @@ public final class Traits {
     public static final TraitType<WaterEffect> WATER_EFFECT = TraitType.register("water_effect", WaterEffect.CODEC);
     public static final TraitType<AquaticBody> AQUATIC_BODY = TraitType.register("aquatic_body", AquaticBody.CODEC);
     public static final TraitType<WaterDependence> WATER_DEPENDENCE = TraitType.register("water_dependence", WaterDependence.CODEC);
+    public static final TraitType<FreezeImmunity> FREEZE_IMMUNITY = TraitType.register("freeze_immunity", FreezeImmunity.CODEC);
+    public static final TraitType<Climate> CLIMATE = TraitType.register("climate", Climate.CODEC);
+    public static final TraitType<LightSensitivity> LIGHT_SENSITIVITY =
+            TraitType.register("light_sensitivity", LightSensitivity.CODEC);
+    public static final TraitType<ArrowEffect> ARROW_EFFECT = TraitType.register("arrow_effect", ArrowEffect.CODEC);
+    public static final TraitType<Repel> REPEL = TraitType.register("repel", Repel.CODEC);
+    public static final TraitType<Hop> HOP = TraitType.register("hop", Hop.CODEC);
 
     /** The {@code "type"} field determines how to decode the remaining trait fields. */
     public static final Codec<Trait> CODEC = TraitType.CODEC.dispatch("type", Trait::type, TraitType::codec);
@@ -116,6 +124,221 @@ public final class Traits {
         @Override public TraitType<?> type() { return WATER_DEPENDENCE; }
         @Override public Component description() { return Component.translatable("mutagen.trait.water_dependence"); }
         @Override public boolean weakness() { return true; }
+    }
+
+    /** Powder snow does not freeze the player, and freezing damage does not apply. Since 0.2.2. */
+    public record FreezeImmunity(Stage minStage, Optional<String> descriptionKey) implements Trait {
+        static final MapCodec<FreezeImmunity> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                stage(FreezeImmunity::minStage),
+                descriptionField(FreezeImmunity::descriptionKey)
+        ).apply(instance, FreezeImmunity::new));
+
+        @Override public TraitType<?> type() { return FREEZE_IMMUNITY; }
+
+        @Override
+        public Component description() {
+            return describe(descriptionKey, Component.translatable("mutagen.trait.freeze_immunity"));
+        }
+
+        @Override
+        public boolean resistsFreezing(Stage stage) {
+            return true;
+        }
+
+        @Override
+        public float modifyIncomingDamage(DamageSource source, float amount, Stage stage) {
+            return source.is(net.minecraft.tags.DamageTypeTags.IS_FREEZING) ? 0.0F : amount;
+        }
+    }
+
+    /**
+     * Apply effects in climates the body cannot stand. {@code "heat"} means a biome warmer than {@code
+     * temperature} or an ultra-warm dimension such as the Nether. {@code "cold"} means a biome colder than
+     * {@code temperature} or standing in powder snow. Since 0.2.2.
+     */
+    public record Climate(Stage minStage, boolean heat, float temperature, List<Holder<MobEffect>> effects,
+                          Optional<String> descriptionKey) implements Trait {
+        private static final Codec<Boolean> KIND = Codec.STRING.comapFlatMap(value -> switch (value) {
+            case "heat" -> com.mojang.serialization.DataResult.success(true);
+            case "cold" -> com.mojang.serialization.DataResult.success(false);
+            default -> com.mojang.serialization.DataResult.error(() -> "Climate must be heat or cold: " + value);
+        }, heat -> heat ? "heat" : "cold");
+
+        static final MapCodec<Climate> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                stage(Climate::minStage),
+                KIND.fieldOf("climate").forGetter(Climate::heat),
+                Codec.floatRange(-2.0F, 3.0F).optionalFieldOf("temperature").forGetter(climate ->
+                        Optional.of(climate.temperature())),
+                BuiltInRegistries.MOB_EFFECT.holderByNameCodec().listOf().fieldOf("effects").forGetter(Climate::effects),
+                descriptionField(Climate::descriptionKey)
+        ).apply(instance, (stage, heat, temperature, effects, key) -> new Climate(stage, heat,
+                temperature.orElse(heat ? 1.0F : 0.15F), effects, key)));
+
+        @Override public TraitType<?> type() { return CLIMATE; }
+
+        @Override
+        public Component description() {
+            return describe(descriptionKey, Component.translatable(heat ? "mutagen.trait.climate.heat"
+                    : "mutagen.trait.climate.cold"));
+        }
+
+        @Override
+        public boolean weakness() {
+            return true;
+        }
+
+        @Override
+        public void tick(ServerPlayer player, Stage stage) {
+            if (!suffers(player)) {
+                return;
+            }
+            for (Holder<MobEffect> effect : effects) {
+                player.addEffect(new MobEffectInstance(effect, 45, 0, true, false, true));
+            }
+        }
+
+        public boolean suffers(ServerPlayer player) {
+            ServerLevel level = player.serverLevel();
+            BlockPos pos = player.blockPosition();
+            float biome = level.getBiome(pos).value().getBaseTemperature();
+            if (heat) {
+                return level.dimensionType().ultraWarm() || biome > temperature;
+            }
+            return player.isInPowderSnow || biome < temperature;
+        }
+    }
+
+    /**
+     * Bright light hurts the eyes: effects apply where the light level reaches {@code min_light}. A helmet
+     * shades the eyes from daylight but not from torches. Since 0.2.2.
+     */
+    public record LightSensitivity(Stage minStage, int minLight, List<Holder<MobEffect>> effects,
+                                   Optional<String> descriptionKey) implements Trait {
+        static final MapCodec<LightSensitivity> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                stage(LightSensitivity::minStage),
+                Codec.intRange(1, 15).optionalFieldOf("min_light", 12).forGetter(LightSensitivity::minLight),
+                BuiltInRegistries.MOB_EFFECT.holderByNameCodec().listOf().fieldOf("effects")
+                        .forGetter(LightSensitivity::effects),
+                descriptionField(LightSensitivity::descriptionKey)
+        ).apply(instance, LightSensitivity::new));
+
+        @Override public TraitType<?> type() { return LIGHT_SENSITIVITY; }
+
+        @Override
+        public Component description() {
+            return describe(descriptionKey, Component.translatable("mutagen.trait.light_sensitivity"));
+        }
+
+        @Override
+        public boolean weakness() {
+            return true;
+        }
+
+        @Override
+        public void tick(ServerPlayer player, Stage stage) {
+            ServerLevel level = player.serverLevel();
+            BlockPos pos = BlockPos.containing(player.getX(), player.getEyeY(), player.getZ());
+            int block = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, pos);
+            int sky = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, pos) - level.getSkyDarken();
+            boolean shaded = !player.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
+            if (block < minLight && (shaded || sky < minLight)) {
+                return;
+            }
+            for (Holder<MobEffect> effect : effects) {
+                player.addEffect(new MobEffectInstance(effect, 45, 0, true, false, true));
+            }
+        }
+    }
+
+    /** Arrows the player shoots apply an effect on hit, such as the stray's slowness. Since 0.2.2. */
+    public record ArrowEffect(Stage minStage, Holder<MobEffect> effect, int duration, int amplifier,
+                              Optional<String> descriptionKey) implements Trait {
+        static final MapCodec<ArrowEffect> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                stage(ArrowEffect::minStage),
+                BuiltInRegistries.MOB_EFFECT.holderByNameCodec().fieldOf("effect").forGetter(ArrowEffect::effect),
+                Codec.intRange(1, 1200).optionalFieldOf("duration", 100).forGetter(ArrowEffect::duration),
+                Codec.intRange(0, 4).optionalFieldOf("amplifier", 0).forGetter(ArrowEffect::amplifier),
+                descriptionField(ArrowEffect::descriptionKey)
+        ).apply(instance, ArrowEffect::new));
+
+        @Override public TraitType<?> type() { return ARROW_EFFECT; }
+
+        @Override
+        public Component description() {
+            return describe(descriptionKey, Component.translatable("mutagen.trait.arrow_effect",
+                    Component.translatable(effect.value().getDescriptionId())));
+        }
+
+        @Override
+        public void onArrowHit(ServerPlayer player, LivingEntity target, Stage stage) {
+            target.addEffect(new MobEffectInstance(effect, duration, amplifier), player);
+        }
+    }
+
+    /** These mobs run from the player and never attack, the way creepers run from cats. Since 0.2.2. */
+    public record Repel(Stage minStage, List<EntityType<?>> entities, double radius,
+                        Optional<String> descriptionKey) implements Trait {
+        static final MapCodec<Repel> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                stage(Repel::minStage),
+                BuiltInRegistries.ENTITY_TYPE.byNameCodec().listOf().fieldOf("entities").forGetter(Repel::entities),
+                Codec.doubleRange(1.0D, 32.0D).optionalFieldOf("radius", 8.0D).forGetter(Repel::radius),
+                descriptionField(Repel::descriptionKey)
+        ).apply(instance, Repel::new));
+
+        @Override public TraitType<?> type() { return REPEL; }
+
+        @Override
+        public Component description() {
+            return describe(descriptionKey, Component.translatable("mutagen.trait.repel"));
+        }
+
+        @Override
+        public boolean pacifies(EntityType<?> kind, Stage stage) {
+            return entities.contains(kind);
+        }
+
+        @Override
+        public void tick(ServerPlayer player, Stage stage) {
+            if (player.isSpectator()) {
+                return;
+            }
+            for (net.minecraft.world.entity.PathfinderMob mob : player.serverLevel().getEntitiesOfClass(
+                    net.minecraft.world.entity.PathfinderMob.class, player.getBoundingBox().inflate(radius),
+                    candidate -> candidate.isAlive() && entities.contains(candidate.getType()))) {
+                if (mob.getTarget() == player) {
+                    mob.setTarget(null);
+                }
+                net.minecraft.world.phys.Vec3 away = net.minecraft.world.entity.ai.util.DefaultRandomPos.getPosAway(
+                        mob, 16, 7, player.position());
+                if (away != null && player.distanceToSqr(away) > player.distanceToSqr(mob)) {
+                    mob.getNavigation().moveTo(away.x, away.y, away.z, 1.3D);
+                }
+            }
+        }
+    }
+
+    /**
+     * The body has nothing to walk with and moves in hops. Sneaking holds it on the ground. Both sides run
+     * the hop, see {@link net.krona.mutagen.mutation.CreatureLocomotion}. Since 0.2.2.
+     */
+    public record Hop(Stage minStage, float power, Optional<String> descriptionKey) implements Trait {
+        static final MapCodec<Hop> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                stage(Hop::minStage),
+                Codec.floatRange(0.1F, 1.0F).optionalFieldOf("power", 0.42F).forGetter(Hop::power),
+                descriptionField(Hop::descriptionKey)
+        ).apply(instance, Hop::new));
+
+        @Override public TraitType<?> type() { return HOP; }
+
+        @Override
+        public Component description() {
+            return describe(descriptionKey, Component.translatable("mutagen.trait.hop"));
+        }
+
+        @Override
+        public boolean weakness() {
+            return true;
+        }
     }
 
     private static <T extends Trait> RecordCodecBuilder<T, Stage> stage(Function<T, Stage> getter) {
@@ -289,8 +512,13 @@ public final class Traits {
 
         @Override
         public Component description() {
+            // Name the damage type in the player's language, e.g. "fire" for #minecraft:is_fire. An unknown
+            // tag from a datapack falls back to its path.
+            ResourceLocation tag = damageType.location();
+            Component kind = Component.translatableWithFallback(
+                    "mutagen.damage_tag." + tag.getNamespace() + "." + tag.getPath(), tag.getPath());
             return describe(descriptionKey, Component.translatable("mutagen.trait.damage_factor",
-                    String.format("%.1f", factor), damageType.location().getPath()));
+                    String.format("%.1f", factor), kind));
         }
 
         @Override

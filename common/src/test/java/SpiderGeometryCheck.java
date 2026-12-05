@@ -34,6 +34,7 @@ public class SpiderGeometryCheck {
         MorphBufferCheck.main(args);
         PixelMorphCheck.main(args);
         MergedGeometryCheck.main(args);
+        JointMorphCheck.main(args);
         Field field = Box.class.getDeclaredField("CACHE");
         field.setAccessible(true);
         @SuppressWarnings("unchecked") Map<ModelPart, Box> cache = (Map<ModelPart, Box>) field.get(null);
@@ -42,33 +43,6 @@ public class SpiderGeometryCheck {
         reshape.setAccessible(true);
         String[] profiles = {"zombie", "drowned", "skeleton", "piglin", "enderman", "creeper",
                 "wolf", "phantom", "bee", "guardian", "blaze"};
-        for (Strain.Bone bone : Strain.Bone.values()) {
-            ModelPart part = new ModelPart(List.of(), Map.of());
-            PartPose initial = PartPose.offset(3, 12, 0);
-            part.setInitialPose(initial);
-            Box human = new Box(-2, 0, -2, 2, 12, 2);
-            cache.put(part, human); // Equivalent to baked cube bounds, without launching the mixin runtime.
-            Box creature = new Box(-1, 0, -1, 1, 16, 1);
-            MorphPlan.Target target = new MorphPlan.Target(0, new Strain.Part("head", bone), part,
-                    List.of(part), creature, new Quaternionf(), creature, List.of(), List.of());
-            Matrix4f goal = new Matrix4f().translate(-0.25f, 0.75f, -0.5f).rotateY(0.3f).scale(0.7f);
-            for (int i = 0; i <= 1000; i++) {
-                part.resetPose();
-                SpiderMorph.Pose pose = SpiderMorph.reshape(bone, part, target, goal, 21 + 79f * i / 1000);
-                check(Float.isFinite(part.x + part.y + part.z + part.xRot + part.yRot + part.zRot), "Invalid pose");
-                check(part.xScale > 0 && part.yScale > 0 && part.zScale > 0, "Collapsed geometry");
-                check(pose.cover() >= 0 && pose.cover() <= 1, "Invalid cover");
-                if (i == 0) {
-                    check(pose.pivot().distance(new Vector3f(3, 12, 0)) < 0.0001f, "Human endpoint moved");
-                    check(pose.shape().equals(human), "Human endpoint changed shape");
-                }
-                if (i == 1000) {
-                    check(pose.pivot().distance(Poses.pivot(goal)) < 0.0001f, "Mob pivot mismatch");
-                    check(pose.shape().size().distance(creature.times(0.7f).size()) < 0.0001f, "Mob size mismatch");
-                    check(java.lang.Math.abs(Poses.rotation(part).dot(Poses.rotation(goal))) > 0.9999f, "Mob rotation mismatch");
-                }
-            }
-        }
         for (String profile : profiles) {
             for (Strain.Bone bone : Strain.Bone.values()) {
                 ModelPart part = new ModelPart(List.of(), Map.of());
@@ -134,7 +108,7 @@ public class SpiderGeometryCheck {
         check(growth("right_middle_front_leg", limbStage) == 1, "First pair must precede crouch");
         check(growth("right_middle_hind_leg", limbStage) > 0.8F, "Second pair must precede crouch");
         check(growth("body1", limbStage) == 0, "Abdomen grew before limbs");
-        System.out.println("PASS: 72072 poses across 12 strains, scaled endpoints, surface clearance, exclusive leg ownership, growth ordering and GeckoLib baking");
+        System.out.println("PASS: 66066 fallback poses across 11 strains, surface clearance, exclusive leg ownership, growth ordering and GeckoLib baking");
     }
     private static float growth(String name, float progress) {
         MorphPlan.Target target = new MorphPlan.Target(0,

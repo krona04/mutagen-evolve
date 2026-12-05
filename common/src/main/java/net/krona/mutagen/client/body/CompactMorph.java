@@ -15,7 +15,7 @@ public final class CompactMorph {
         return strain.equals("bee") || strain.equals("guardian") || strain.equals("phantom");
     }
     public static boolean supports(Strain strain) {
-        return strain.id().getNamespace().equals("mutagen") && supports(strain.id().getPath());
+        return strain.id().getNamespace().equals("mutagen") && supports(strain.profile());
     }
     public static float prepare(float progress) { return net.krona.mutagen.strain.TransformationProgress.compactPrepare(progress); }
     public static float fuse(float progress) { return net.krona.mutagen.strain.TransformationProgress.compactFuse(progress); }

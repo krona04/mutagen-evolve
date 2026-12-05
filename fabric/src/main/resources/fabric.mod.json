@@ -21,6 +21,9 @@
     ],
     "client": [
       "net.krona.mutagen.fabric.client.MutagenFabricClient"
+    ],
+    "modmenu": [
+      "net.krona.mutagen.fabric.client.ModMenuIntegration"
     ]
   },
   "mixins": [
@@ -35,6 +38,7 @@
     "geckolib": ">=4.8.2 <5"
   },
   "suggests": {
-    "pehkui": "*"
+    "pehkui": "*",
+    "modmenu": "*"
   }
 }

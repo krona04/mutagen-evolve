@@ -43,6 +43,14 @@ public abstract class LivingEntityMixin {
         }
     }
 
+    /** Strains used to the cold, such as the stray, do not freeze in powder snow. */
+    @Inject(method = "canFreeze", at = @At("HEAD"), cancellable = true)
+    private void mutagen$coldBlooded(CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Player player && Mutation.resistsFreezing(player)) {
+            cir.setReturnValue(false);
+        }
+    }
+
     /**
      * Treat a wall the player presses against as climbable. Client and server both know the strain and
      * stage, so run the check on both sides.

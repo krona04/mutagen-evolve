@@ -1,0 +1,195 @@
+{
+  "entity": "minecraft:magma_cube",
+  "color": "#D9541E",
+  "difficulty": 4,
+  "parent": {
+    "strain": "mutagen:slime",
+    "research": 50
+  },
+  "synthesis": {
+    "catalyst": "minecraft:magma_cream",
+    "catalyst_count": 2,
+    "time": 500
+  },
+  "body": {
+    "model_layer": "minecraft:magma_cube",
+    "spread": [
+      "right_leg",
+      "left_leg",
+      "body",
+      "right_arm",
+      "left_arm",
+      "head"
+    ],
+    "skin": "color",
+    "parts": [
+      {
+        "part": "cube0",
+        "bone": "head"
+      },
+      {
+        "part": "cube2",
+        "bone": "right_arm"
+      },
+      {
+        "part": "cube2",
+        "bone": "left_arm"
+      },
+      {
+        "part": "cube4",
+        "bone": "body"
+      },
+      {
+        "part": "cube6",
+        "bone": "right_leg"
+      },
+      {
+        "part": "cube6",
+        "bone": "left_leg"
+      }
+    ],
+    "width": 0.95,
+    "height": 1.0,
+    "eye_height": 0.7,
+    "reach": -0.5
+  },
+  "traits": [
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "manifestation",
+      "attribute": "minecraft:generic.jump_strength",
+      "amount": 0.15
+    },
+    {
+      "type": "mutagen:damage_factor",
+      "from_stage": "manifestation",
+      "damage_type": "#minecraft:is_fire",
+      "factor": 0.5
+    },
+    {
+      "type": "mutagen:damage_factor",
+      "from_stage": "mutation",
+      "damage_type": "#minecraft:is_fall",
+      "factor": 0
+    },
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "mutation",
+      "attribute": "minecraft:generic.armor",
+      "amount": 4
+    },
+    {
+      "type": "mutagen:mob_neutrality",
+      "from_stage": "mutation",
+      "entities": [
+        "minecraft:magma_cube"
+      ]
+    },
+    {
+      "type": "mutagen:damage_factor",
+      "from_stage": "mutation",
+      "damage_type": "#minecraft:is_freezing",
+      "factor": 2
+    },
+    {
+      "type": "mutagen:damage_factor",
+      "from_stage": "domination",
+      "damage_type": "#minecraft:is_fire",
+      "factor": 0
+    },
+    {
+      "type": "mutagen:thorns",
+      "from_stage": "domination",
+      "damage": 2,
+      "description": "mutagen.trait.magma_cube.crust"
+    },
+    {
+      "type": "mutagen:hop",
+      "from_stage": "domination",
+      "power": 0.5
+    },
+    {
+      "type": "mutagen:water_damage",
+      "from_stage": "domination",
+      "amount": 1,
+      "rain": false
+    },
+    {
+      "type": "mutagen:climate",
+      "from_stage": "domination",
+      "climate": "cold",
+      "temperature": 0.3,
+      "effects": [
+        "minecraft:slowness",
+        "minecraft:weakness"
+      ]
+    },
+    {
+      "type": "mutagen:no_offhand",
+      "from_stage": "domination"
+    },
+    {
+      "type": "mutagen:no_tools",
+      "from_stage": "full"
+    },
+    {
+      "type": "mutagen:no_crafting",
+      "from_stage": "full"
+    },
+    {
+      "type": "mutagen:no_building",
+      "from_stage": "full"
+    },
+    {
+      "type": "mutagen:armor_rejection",
+      "from_stage": "full"
+    }
+  ],
+  "abilities": [
+    {
+      "type": "mutagen:leap",
+      "from_stage": "manifestation",
+      "name": "mutagen.ability.magma_cube.leap",
+      "cooldown": 140,
+      "cost": {
+        "hunger": 1.5
+      },
+      "power": 1.0,
+      "lift": 0.9
+    },
+    {
+      "type": "mutagen:shockwave",
+      "from_stage": "mutation",
+      "name": "mutagen.ability.magma_cube.eruption",
+      "cooldown": 320,
+      "cost": {
+        "hunger": 2.5
+      },
+      "radius": 3.5,
+      "damage": 4,
+      "knockback": 0.8,
+      "ignite": 4,
+      "requires": "dry"
+    },
+    {
+      "type": "mutagen:shockwave",
+      "from_stage": "full",
+      "name": "mutagen.ability.magma_cube.meltdown",
+      "cooldown": 1400,
+      "cost": {
+        "hunger": 4,
+        "health": 4
+      },
+      "apex": true,
+      "radius": 6,
+      "damage": 8,
+      "knockback": 1.4,
+      "ignite": 8,
+      "requires": "dry"
+    }
+  ],
+  "vision": {
+    "shader": "mutagen:shaders/post/magma_cube.json",
+    "from_stage": "manifestation"
+  }
+}

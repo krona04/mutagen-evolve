@@ -136,7 +136,9 @@ public final class MorphPlan {
             Set<ModelPart> hide = Collections.newSetFromMap(new IdentityHashMap<>());
             descendants(model, planned, hide);
             Box box = Box.of(model, hide).scaled(part.scale().x(), part.scale().y(), part.scale().z());
-            Quaternionf align = alignment(box, part.bone());
+            // The spider's thorax is a cube. Tip the human torso over like any other four-legged body.
+            Quaternionf align = part.bone() == Strain.Bone.BODY && !part.grow() && SpiderMorph.supports(strain)
+                    ? new Quaternionf().rotationX((float) (Math.PI / 2.0D)) : alignment(box, part.bone());
             Box aligned = box.rotated(new Quaternionf(align).conjugate());
             // The same part in extra creature layers such as drowned clothing or spider eyes.
             List<Optional<ModelPart>> overlays = new ArrayList<>();
@@ -260,6 +262,10 @@ public final class MorphPlan {
         try {
             float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true);
             FullFormRenderer.copyState(player, dummy);
+            if (dummy instanceof net.minecraft.world.entity.monster.Slime slime) {
+                // This transform is cached, so measure the slime at rest rather than mid-squash.
+                slime.squish = slime.oSquish = 0.0F;
+            }
             PoseStack mob = new PoseStack();
             ((LivingEntityRendererInvoker) mobRenderer).mutagen$scale(dummy, mob, partialTick);
             PoseStack own = new PoseStack();
@@ -347,6 +353,12 @@ public final class MorphPlan {
     @Nullable
     private static ModelPart root(Strain strain) {
         return root(strain.modelLayer(), strain);
+    }
+
+    /** The baked root of a model layer such as {@code "minecraft:drowned#outer"}, or null if it is missing. */
+    @Nullable
+    public static ModelPart layerRoot(String layer, Strain strain) {
+        return root(layer, strain);
     }
 
     @Nullable

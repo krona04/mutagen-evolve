@@ -24,6 +24,11 @@ public final class MutagenData {
     public static final String ROOT_TAG = "Mutagen";
 
     private final List<Gene> genes = new ArrayList<>();
+    /**
+     * Ability cooldowns by strain and ability index, saved with the player since 0.2.2 so that a server
+     * restart does not reset them. {@code ready} is in game time, which the world saves as well.
+     */
+    private final java.util.Map<String, Cooldown> cooldowns = new java.util.LinkedHashMap<>();
     private boolean dirty = true;
 
     public List<Gene> genes() {
@@ -87,6 +92,30 @@ public final class MutagenData {
         return genes.isEmpty();
     }
 
+    public record Cooldown(ResourceLocation strain, int index, long ready, int duration) {
+        public long remaining(long gameTime) {
+            return Math.max(0L, Math.min(duration, ready - gameTime));
+        }
+    }
+
+    @Nullable
+    public Cooldown cooldown(ResourceLocation strain, int index) {
+        return cooldowns.get(strain + "#" + index);
+    }
+
+    public void putCooldown(Cooldown cooldown) {
+        cooldowns.put(cooldown.strain() + "#" + cooldown.index(), cooldown);
+    }
+
+    public java.util.Collection<Cooldown> cooldowns() {
+        return cooldowns.values();
+    }
+
+    /** Forget cooldowns that have run out so the save does not grow. */
+    public void pruneCooldowns(long gameTime) {
+        cooldowns.values().removeIf(cooldown -> cooldown.remaining(gameTime) <= 0L);
+    }
+
     /**
      * Humanity is 100 minus the highest strain progress. Version 0.4 will use a weighted sum of all genes.
      */
@@ -119,6 +148,18 @@ public final class MutagenData {
             list.add(gene.save());
         }
         tag.put("Genes", list);
+        if (!cooldowns.isEmpty()) {
+            ListTag timers = new ListTag();
+            for (Cooldown cooldown : cooldowns.values()) {
+                CompoundTag entry = new CompoundTag();
+                entry.putString("Strain", cooldown.strain().toString());
+                entry.putInt("Index", cooldown.index());
+                entry.putLong("Ready", cooldown.ready());
+                entry.putInt("Duration", cooldown.duration());
+                timers.add(entry);
+            }
+            tag.put("Cooldowns", timers);
+        }
         return tag;
     }
 
@@ -130,6 +171,16 @@ public final class MutagenData {
             Gene gene = Gene.load(list.getCompound(i), version);
             if (gene != null && (gene.progress() > 0.0F || gene.pending() > 0.0F)) {
                 genes.add(gene);
+            }
+        }
+        cooldowns.clear();
+        ListTag timers = tag.getList("Cooldowns", Tag.TAG_COMPOUND);
+        for (int i = 0; i < timers.size(); i++) {
+            CompoundTag entry = timers.getCompound(i);
+            ResourceLocation strain = ResourceLocation.tryParse(entry.getString("Strain"));
+            if (strain != null) {
+                putCooldown(new Cooldown(strain, entry.getInt("Index"), entry.getLong("Ready"),
+                        Math.max(0, entry.getInt("Duration"))));
             }
         }
         markDirty();
@@ -157,6 +208,8 @@ public final class MutagenData {
         for (Gene gene : other.genes) {
             genes.add(gene.copy());
         }
+        cooldowns.clear();
+        cooldowns.putAll(other.cooldowns);
         markDirty();
     }
 

@@ -11,16 +11,11 @@ import net.krona.mutagen.strain.Strain;
 import net.krona.mutagen.strain.Strains;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.food.FoodData;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.WeakHashMap;
 
 /**
  * Validate, charge for, and apply cooldowns to ability uses.
@@ -28,13 +23,6 @@ import java.util.WeakHashMap;
  * Validate and activate first, then charge the player. A miss costs neither hunger nor cooldown.
  */
 public final class AbilityUse {
-    /**
-     * Store timers by player, strain, and ability index. The same index can refer to different abilities on
-     * different strains.
-     */
-    private static final Map<MinecraftServer, Map<UUID, Map<String, AbilityUsedPayload>>> COOLDOWNS =
-            new WeakHashMap<>();
-
     private AbilityUse() {
     }
 
@@ -77,19 +65,23 @@ public final class AbilityUse {
 
         pay(player, ability.cost());
         long ready = player.level().getGameTime() + ability.cooldown();
-        AbilityUsedPayload cooldown = new AbilityUsedPayload(strain.id(), index, ready, ability.cooldown());
-        COOLDOWNS.computeIfAbsent(player.server, server -> new HashMap<>())
-                .computeIfAbsent(player.getUUID(), key -> new HashMap<>()).put(key(strain, index), cooldown);
-        MutagenNetwork.sendAbilityUsed(player, cooldown);
+        // Timers live in the player's save, keyed by strain and index: the same index can mean different
+        // abilities on different strains.
+        MutagenPlayer.of(player).putCooldown(new MutagenData.Cooldown(strain.id(), index, ready, ability.cooldown()));
+        MutagenNetwork.sendAbilityUsed(player, new AbilityUsedPayload(strain.id(), index, ready, ability.cooldown()));
     }
 
-    /** Restore active cooldowns on reconnect, including those for the player's other strains. */
+    /**
+     * Restore active cooldowns on join, including those for the player's other strains. They survive
+     * reconnects and server restarts.
+     */
     public static void syncCooldowns(ServerPlayer player) {
         long now = player.level().getGameTime();
-        for (AbilityUsedPayload cooldown : cooldowns(player).values()) {
-            if (cooldown.remaining(now) > 0) {
-                MutagenNetwork.sendAbilityUsed(player, cooldown);
-            }
+        MutagenData data = MutagenPlayer.of(player);
+        data.pruneCooldowns(now);
+        for (MutagenData.Cooldown cooldown : data.cooldowns()) {
+            MutagenNetwork.sendAbilityUsed(player, new AbilityUsedPayload(cooldown.strain(), cooldown.index(),
+                    cooldown.ready(), cooldown.duration()));
         }
     }
 
@@ -124,17 +116,8 @@ public final class AbilityUse {
     }
 
     private static long remaining(ServerPlayer player, Strain strain, int index) {
-        AbilityUsedPayload cooldown = cooldowns(player).get(key(strain, index));
+        MutagenData.Cooldown cooldown = MutagenPlayer.of(player).cooldown(strain.id(), index);
         return cooldown == null ? 0L : cooldown.remaining(player.level().getGameTime());
-    }
-
-    private static Map<String, AbilityUsedPayload> cooldowns(ServerPlayer player) {
-        Map<UUID, Map<String, AbilityUsedPayload>> byPlayer = COOLDOWNS.get(player.server);
-        return byPlayer == null ? Map.of() : byPlayer.getOrDefault(player.getUUID(), Map.of());
-    }
-
-    private static String key(Strain strain, int index) {
-        return strain.id() + "#" + index;
     }
 
     private static boolean canPay(ServerPlayer player, Ability.Cost cost) {

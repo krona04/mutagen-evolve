@@ -59,6 +59,11 @@ public class SynthesizerBlockEntity extends MachineBlockEntity {
         if (limit <= 0) {
             return ItemStack.EMPTY;
         }
+        // A variety builds on its parent's genome, so the parent must be researched too.
+        if (strain.parent().isPresent() && MutagenKnowledge.get(server).research(owner,
+                strain.parent().get().strain()) < strain.parent().get().research()) {
+            return ItemStack.EMPTY;
+        }
         ItemStack serum = new ItemStack(MutagenItems.SERUM.get(), serumYield(gene.quality()));
         return GeneItem.withGene(serum, gene.withLimit(limit));
     }

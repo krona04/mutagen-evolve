@@ -43,3 +43,4 @@
 @media (max-width: 30rem) {
   .version-filters { grid-template-columns: 1fr; }
 }
+.release-badge.soon { background: #43201d; color: #ffb1a9; }

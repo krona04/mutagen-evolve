@@ -223,15 +223,28 @@ public final class InfectionTextures {
                     int rgbA = (FastColor.ABGR32.red(a)<<16)|(FastColor.ABGR32.green(a)<<8)|FastColor.ABGR32.blue(a);
                     int rgbB = (FastColor.ABGR32.red(b)<<16)|(FastColor.ABGR32.green(b)<<8)|FastColor.ABGR32.blue(b);
                     // Future internal faces merge into the creature; do not duplicate its face/eyes on them.
-                    if (!wolfCubes[bone].outer(face)) rgbB = strain.color();
-                    int rgb = PixelMorph.colour(rgbA, rgbB, infection, su, sv, phase);
+                    if (!wolfCubes[bone].outer(face)) rgbB = mottle(strain.color(), su, sv);
+                    boolean clear = wolfCubes[bone].outer(face) && FastColor.ABGR32.alpha(b) < 26;
+                    // Ribs let the light through. A merged body hides such places under slabs that grow later.
+                    boolean hole = clear && !ContinuousMorph.merged(strain, humanBone);
+                    if (clear && !hole) rgbB = mottle(strain.color(), su, sv);
+                    int rgb = hole ? PixelMorph.colour(rgbA, -1, infection, su, sv, phase)
+                            : PixelMorph.colour(rgbA, rgbB, infection, su, sv, phase);
                     output.setPixelRGBA(face*tile+x, bone*tile+y,
-                            FastColor.ABGR32.color(255,rgb&255,(rgb>>8)&255,(rgb>>16)&255));
+                            FastColor.ABGR32.color(hole && rgb == -1 ? 0 : 255,rgb&255,(rgb>>8)&255,(rgb>>16)&255));
                 }
             }
         }
         entry.texture.upload();
         return entry.id;
+    }
+
+    /** Skin with no texture of its own: the strain's colour, a little uneven from pixel to pixel. */
+    private static int mottle(int colour, float u, float v) {
+        int hash = ((int) (u * 64) * 73856093 ^ (int) (v * 64) * 19349663) * 0x9E3779B9;
+        float shade = 0.74F + 0.18F * (hash >>> 24) / 255F;
+        return Math.round((colour >> 16 & 255) * shade) << 16 | Math.round((colour >> 8 & 255) * shade) << 8
+                | Math.round((colour & 255) * shade);
     }
 
     private static int sample(NativeImage image, float u, float v) {

@@ -13,6 +13,8 @@ import net.krona.mutagen.strain.Strains;
 import net.krona.mutagen.strain.Trait;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
@@ -70,6 +72,10 @@ public class GeneTreeScreen extends Screen {
         panelHeight = Math.min(height - 20, 240);
         left = (width - panelWidth) / 2;
         top = (height - panelHeight) / 2;
+        addRenderableWidget(Button.builder(Component.literal("⚙"),
+                        button -> minecraft.setScreen(new MutagenConfigScreen(this)))
+                .bounds(left + panelWidth - 18, top + 3, 15, 15)
+                .tooltip(Tooltip.create(Component.translatable("mutagen.config.open"))).build());
         refresh();
     }
 
@@ -83,11 +89,30 @@ public class GeneTreeScreen extends Screen {
             }
         }
         known.sort(Comparator.comparing(strain -> strain.displayName().getString()));
-        entries = known;
+        // List each variety right under its parent once the parent is known.
+        List<Strain> ordered = new ArrayList<>();
+        for (Strain strain : known) {
+            if (variety(strain, known)) {
+                continue;
+            }
+            ordered.add(strain);
+            for (Strain child : known) {
+                if (child.parent().isPresent() && child.parent().get().strain().equals(strain.id())) {
+                    ordered.add(child);
+                }
+            }
+        }
+        entries = ordered;
         if (selected == null || entries.stream().noneMatch(strain -> strain.id().equals(selected))) {
             selected = entries.isEmpty() ? null : entries.get(0).id();
             detailScroll = 0;
         }
+    }
+
+    /** Whether the strain is a variety whose parent is also in the list. */
+    private static boolean variety(Strain strain, List<Strain> list) {
+        return strain.parent().isPresent()
+                && list.stream().anyMatch(other -> other.id().equals(strain.parent().get().strain()));
     }
 
     @Override
@@ -137,11 +162,17 @@ public class GeneTreeScreen extends Screen {
             } else if (hovered) {
                 graphics.fill(x, y, x + LIST_WIDTH, y + ROW, 0x20FFFFFF);
             }
-            graphics.renderItem(icon(strain), x + 3, y + 3);
-            String name = font.plainSubstrByWidth(strain.displayName().getString(), LIST_WIDTH - 28);
-            graphics.drawString(font, name, x + 23, y + 3, 0xFF000000 | strain.color(), true);
+            int indent = variety(strain, entries) ? 8 : 0;
+            if (indent > 0) {
+                // A thin branch from the parent row.
+                graphics.fill(x + 6, y - 2, x + 7, y + ROW / 2, 0x80FFFFFF);
+                graphics.fill(x + 6, y + ROW / 2, x + 3 + indent, y + ROW / 2 + 1, 0x80FFFFFF);
+            }
+            graphics.renderItem(icon(strain), x + 3 + indent, y + 3);
+            String name = font.plainSubstrByWidth(strain.displayName().getString(), LIST_WIDTH - 28 - indent);
+            graphics.drawString(font, name, x + 23 + indent, y + 3, 0xFF000000 | strain.color(), true);
             float research = Math.max(0.0F, ClientKnowledge.research(strain.id()));
-            ResearchBar.draw(graphics, x + 23, y + 14, LIST_WIDTH - 30, 3, research,
+            ResearchBar.draw(graphics, x + 23 + indent, y + 14, LIST_WIDTH - 30 - indent, 3, research,
                     ResearchBar.color(strain.color(), research));
         }
     }
@@ -170,6 +201,10 @@ public class GeneTreeScreen extends Screen {
         y += 12;
         y = wrap(graphics, Component.translatable("mutagen.gene_tree.difficulty", strain.difficulty()),
                 x, y, textWidth, MUTED);
+        if (strain.parent().isPresent()) {
+            y = wrap(graphics, Component.translatable("mutagen.gene_tree.variety", parentName(strain)),
+                    x, y, textWidth, MUTED);
+        }
         y = wrap(graphics, Component.translatable("mutagen.gene_tree.research", String.format("%.1f", research)),
                 x, y + 2, textWidth, TEXT);
         ResearchBar.draw(graphics, x, y + 1, textWidth, 5, research, ResearchBar.color(strain.color(), research));
@@ -234,6 +269,12 @@ public class GeneTreeScreen extends Screen {
         Component catalyst = new ItemStack(synthesis.catalyst()).getHoverName();
         y = wrap(graphics, Component.translatable("mutagen.gene_tree.synthesis", catalyst,
                 synthesis.catalystCount(), String.format("%.0f", synthesis.time() / 20.0F)), x, y, textWidth, MUTED);
+        if (strain.parent().isPresent()) {
+            Strain.Parent parent = strain.parent().get();
+            boolean ready = ClientKnowledge.research(parent.strain()) >= parent.research();
+            y = wrap(graphics, Component.translatable("mutagen.gene_tree.parent_research", (int) parent.research(),
+                    parentName(strain)), x, y, textWidth, ready ? MUTED : 0xFFE4BD70);
+        }
 
         if (Research.genesVisible(research)) {
             y = wrap(graphics, Component.translatable("mutagen.gene_tree.body",
@@ -245,6 +286,12 @@ public class GeneTreeScreen extends Screen {
         graphics.disableScissor();
         detailHeight = y + detailScroll - bodyTop;
         detailScroll = Mth.clamp(detailScroll, 0, Math.max(0, detailHeight - (bodyBottom - bodyTop)));
+    }
+
+    private static Component parentName(Strain strain) {
+        ResourceLocation id = strain.parent().orElseThrow().strain();
+        Strain parent = Strains.get(id);
+        return parent == null ? Component.literal(id.toString()) : parent.displayName();
     }
 
     private int wrap(GuiGraphics graphics, Component text, int x, int y, int width, int color) {

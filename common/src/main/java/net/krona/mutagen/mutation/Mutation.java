@@ -439,6 +439,11 @@ public final class Mutation {
         return anyTrait(player, Trait::walksThroughWebs);
     }
 
+    /** Whether powder snow cannot freeze the player. */
+    public static boolean resistsFreezing(Player player) {
+        return anyTrait(player, Trait::resistsFreezing);
+    }
+
     /** Whether the player's body refuses to drop this item. */
     public static boolean hoards(Player player, net.minecraft.world.item.ItemStack stack) {
         return anyTrait(player, (trait, stage) -> trait.hoards(stack, stage));
@@ -453,6 +458,11 @@ public final class Mutation {
             return;
         }
         net.minecraft.world.entity.Entity direct = source.getDirectEntity();
+        if (direct instanceof net.minecraft.world.entity.projectile.AbstractArrow
+                && source.getEntity() instanceof ServerPlayer shooter && shooter != target) {
+            eachTrait(shooter, (trait, stage) -> trait.onArrowHit(shooter, target, stage));
+            return;
+        }
         if (direct == null || direct != source.getEntity() || direct == target) {
             return;
         }

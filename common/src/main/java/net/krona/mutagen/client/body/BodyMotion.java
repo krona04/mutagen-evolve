@@ -46,6 +46,9 @@ public final class BodyMotion {
                 ? 1.0F - SpiderMorph.window(SpiderMorph.phase(gene.progress()), 0.60F, 0.95F) : 1.0F;
         if (strain != null && MutagenConfig.get().bodyMorph && CompactMorph.supports(strain))
             weight *= 0.15F * (1.0F - CompactMorph.prepare(gene.progress()));
+        // A slime's slices must stay level, or the cube comes apart.
+        if (strain != null && strain.profile().equals("slime") && MutagenConfig.get().bodyMorph)
+            weight *= 1.0F - SpiderMorph.window(SpiderMorph.phase(gene.progress()), 0.10F, 0.45F);
         convulse(model, player, time, weight);
         twitch(model, player, gene.stage(), weight);
     }

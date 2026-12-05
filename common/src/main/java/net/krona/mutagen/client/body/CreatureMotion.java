@@ -68,6 +68,16 @@ public final class CreatureMotion {
             walk.mutagen$setSpeed(state.walkSpeed);
             walk.mutagen$setSpeedOld(state.walkSpeedOld);
         }
+        if (dummy instanceof net.minecraft.world.entity.monster.Slime slime) {
+            slime.squish = state.squish;
+            slime.oSquish = state.squishOld;
+        }
+        if (dummy instanceof net.minecraft.world.entity.animal.Cat cat) {
+            // One cat strain, every coat: the player's UUID picks it, so it never changes and everyone agrees.
+            var coats = BuiltInRegistries.CAT_VARIANT;
+            coats.getHolder(Math.floorMod(player.getUUID().hashCode(), coats.size())).ifPresent(cat::setVariant);
+            cat.setSprinting(player.isSprinting());
+        }
         if (dummy instanceof Guardian guardian) {
             GuardianMotionAccessor animation = (GuardianMotionAccessor) guardian;
             animation.mutagen$setTail(state.tail);

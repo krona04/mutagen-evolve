@@ -11,11 +11,15 @@ public final class TransformationProgress {
 
     public static float dimensions(String strain, float progress) {
         float p = Infection.overall(progress);
+        // The enderman gains its height early, then only thins out.
+        if (strain.equals("enderman")) return window(p, 0.05F, 0.80F);
         float start = switch (strain) {
             case "bee", "guardian" -> 0.30F;
             case "spider", "cave_spider" -> 0.34F;
             case "phantom" -> 0.30F;
-            case "wolf", "enderman" -> 0.24F;
+            case "wolf" -> 0.24F;
+            case "cat" -> 0.18F;
+            case "slime", "magma_cube" -> 0.15F;
             case "creeper" -> 0.12F;
             case "zombie" -> 0.34F;
             case "drowned" -> 0.32F;
@@ -43,7 +47,7 @@ public final class TransformationProgress {
     public static float poseOverride(String strain, float progress) {
         return switch (strain) {
             case "guardian", "bee", "phantom" -> compactPrepare(progress);
-            case "wolf", "spider", "cave_spider", "creeper", "blaze" -> dimensions(strain, progress);
+            case "wolf", "cat", "spider", "cave_spider", "creeper", "blaze", "slime", "magma_cube" -> dimensions(strain, progress);
             default -> 0.0F;
         };
     }

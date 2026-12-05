@@ -20,14 +20,30 @@ public final class CreatureLocomotion {
                 || player.onClimbable() || player.isInLava()) return;
         var data = MutagenPlayer.of(player);
         var gene = data == null ? null : data.primary();
-        if (gene == null || !gene.strainId().toString().equals("mutagen:guardian")) return;
-        float hop = guardianHop(gene.progress(), player.onGround(), player.isInWaterOrBubble(),
-                player.isShiftKeyDown(), player.getAbilities().flying, input.horizontalDistanceSqr());
+        if (gene == null) return;
+        float hop;
+        if (gene.strainId().toString().equals("mutagen:guardian")) {
+            hop = guardianHop(gene.progress(), player.onGround(), player.isInWaterOrBubble(),
+                    player.isShiftKeyDown(), player.getAbilities().flying, input.horizontalDistanceSqr());
+        } else {
+            hop = player.onGround() && !player.isInWaterOrBubble() && !player.isShiftKeyDown()
+                    && !player.getAbilities().flying && input.horizontalDistanceSqr() >= 0.0001 ? hopPower(gene) : 0;
+        }
         if (hop == 0) return;
         Vec3 velocity = player.getDeltaMovement();
         player.setDeltaMovement(velocity.x, Math.max(velocity.y, hop), velocity.z);
         player.setOnGround(false);
         player.hasImpulse = true;
+    }
+
+    /** Strength of the strain's {@code hop} trait at the current stage, or zero. */
+    private static float hopPower(net.krona.mutagen.data.MutagenData.Gene gene) {
+        var strain = net.krona.mutagen.strain.Strains.get(gene.strainId());
+        if (strain == null) return 0;
+        for (var trait : strain.activeTraits(gene.stage())) {
+            if (trait instanceof net.krona.mutagen.strain.Traits.Hop hop) return hop.power();
+        }
+        return 0;
     }
 
     public static boolean swim(Player player, Vec3 input) {

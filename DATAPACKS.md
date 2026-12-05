@@ -1,6 +1,6 @@
 # Making strains with datapacks
 
-Every strain in Mutagen is a JSON file. The twelve that come with the mod are no different from one you
+Every strain in Mutagen is a JSON file. The eighteen that come with the mod are no different from one you
 write yourself: they live in the mod's own built-in datapack, and the code doesn't treat them specially.
 So you can add a strain for any mob, tweak or replace the built-in ones, or remove them, without
 touching Java.
@@ -65,7 +65,7 @@ chat for ops, e.g. `my_strains:witch: Unknown stage: VI`.
 **You can:**
 
 - Add a strain for any mob that has a living-entity model, including mobs from other mods.
-- Give it any mix of the 33 trait types and 11 ability types listed below.
+- Give it any mix of the 39 trait types and 11 ability types listed below.
 - Change a built-in strain: put a file at `data/mutagen/mutagen/strains/zombie.json` in your datapack and it
   replaces the mod's zombie.
 - Switch a built-in strain off. There's no clean "disable" flag yet, but overriding its file with `{}` works:
@@ -99,10 +99,9 @@ At 100% the player is drawn as the real mob.
 - **Extras.** Small details of the mob (noses, ears, horns) grow out of the part they sit on, and `grow`
   parts like tails grow from their bone.
 - **Hitbox and camera** follow the visible change.
+- **Varieties.** A `parent` does not lend its choreography to a datapack strain: yours always uses the shared method above. Only the built-in varieties (husk, stray, cave spider, magma cube) move like their parent.
 
-Two cases still use the older method, where the mob's parts appear over the player's body: a mob model
-without a `body` part to anchor on, and the first-person hand. A strain for the spider or cave spider gets
-the built-in spider's jointed legs.
+The first-person arm is the same mesh, so the hand you see changes exactly like the arm others see. One case still uses the older method, where the mob's parts appear over the player's body: a mob model without a `body` part to anchor on. A strain for the spider or cave spider gets the built-in spider's jointed legs.
 
 Strains are synced to clients when they join and after every `/reload`, so players don't need the datapack
 installed on their side. Server and client do need the same Mutagen version.
@@ -153,6 +152,7 @@ Wherever a field asks for a stage, you can write it three ways:
 | `traits` | no | `[]` | Passive traits, see below |
 | `abilities` | no | `[]` | Active abilities, see below. Order matters |
 | `vision` | no | | Creature vision, see below |
+| `parent` | no | | The species this one is a variety of: `"mutagen:zombie"`, or `{"strain": "mutagen:zombie", "research": 50}`. The gene tree lists the variety under its parent, and the Synthesizer also needs that much research of the parent (default 50%). Since 0.2.2 |
 
 ### `body`
 
@@ -216,11 +216,14 @@ The `mutagen:` prefix on the type is optional.
 | `mob_neutrality` | `kin` (entity tag) and/or `entities` | These mobs stop targeting you |
 | `wall_climb` | | Climb walls like a spider |
 | `web_walker` | | Cobwebs don't slow you |
+| `repel` | `entities`, `radius` (default 8) | These mobs never attack you, and those that walk run away when you come within `radius`. Since 0.2.2 |
 | `thorns` | `damage` | Hurts anyone who hits you in melee |
 | `on_hit_effect` | `effect`, `duration`, `amplifier`, `self_damage` | Your melee hits apply an effect; can cost you health |
 | `growth_aura` | `radius`, `tries` | Crops and saplings nearby grow faster |
 | `flight` | `speed`, `exhaustion`, `min_food`, `rain` | Creative-style flight. Costs hunger; stops below `min_food`, and in rain/water if `rain` is `false` |
 | `aquatic_body` | | Fast, buoyant swimming, gills and clear underwater vision |
+| `freeze_immunity` | | Powder snow can't freeze you, and freezing does no damage. Since 0.2.2 |
+| `arrow_effect` | `effect`, `duration`, `amplifier` | Arrows you shoot apply an effect on hit, including arrows from a `volley`. Since 0.2.2 |
 
 ### Downsides
 
@@ -233,6 +236,8 @@ The `mutagen:` prefix on the type is optional.
 | `cat_fear` | `radius` | Panics near cats and ocelots |
 | `fear` | `entities`, `radius` | Panics near these mobs |
 | `homesick` | `dimension`, `effects` | Gets these effects outside its home dimension |
+| `climate` | `climate` (`heat` or `cold`), `temperature`, `effects` | Gets these effects in a climate it can't stand. `heat`: a biome warmer than `temperature` (default 1.0, deserts and badlands are 2.0) or an ultra-warm dimension like the Nether. `cold`: a biome colder than `temperature` (default 0.15) or standing in powder snow. Since 0.2.2 |
+| `light_sensitivity` | `min_light` (default 12), `effects` | Gets these effects where the light reaches `min_light`. A helmet shades the eyes from daylight, but not from torches. Since 0.2.2 |
 | `hoard` | `items` (item tag) | Can't throw these items away |
 | `diet` | `foods` (item tag) | Eats only these foods |
 | `no_eating` | `food_level` | Doesn't eat at all; hunger stays at `food_level` |
@@ -243,6 +248,7 @@ The `mutagen:` prefix on the type is optional.
 | `no_crafting` | `stations` (block tag), `grid` | Can't use these stations; with `grid`, not even the inventory crafting grid |
 | `no_building` | | Can't place blocks (doors, chests and levers still work) |
 | `inventory_limit` | `hotbar` | Only this many hotbar slots; the rest of the inventory is locked |
+| `hop` | `power` (0.1–1, default 0.42, a normal jump) | Walking turns into hopping; sneaking keeps you on the ground. Since 0.2.2 |
 
 If a server sets `humanityPenalties` to `false`, these are all switched off: `armor_rejection`, `no_offhand`,
 `no_tools`, `no_crafting`, `no_building`, `inventory_limit`, `no_sleep`, `diet` and `no_eating`.

@@ -1,0 +1,176 @@
+{
+  "entity": "minecraft:husk",
+  "color": "#B59A68",
+  "difficulty": 2,
+  "parent": {
+    "strain": "mutagen:zombie",
+    "research": 50
+  },
+  "synthesis": {
+    "catalyst": "minecraft:dead_bush",
+    "catalyst_count": 2,
+    "time": 350
+  },
+  "body": {
+    "model_layer": "minecraft:husk",
+    "spread": [
+      "right_arm",
+      "body",
+      "head",
+      "left_arm",
+      "right_leg",
+      "left_leg"
+    ],
+    "skin": "texture",
+    "parts": [
+      {
+        "part": "head"
+      },
+      {
+        "part": "body"
+      },
+      {
+        "part": "right_arm"
+      },
+      {
+        "part": "left_arm"
+      },
+      {
+        "part": "right_leg"
+      },
+      {
+        "part": "left_leg"
+      }
+    ],
+    "reach": 0.5
+  },
+  "traits": [
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "manifestation",
+      "attribute": "minecraft:generic.max_health",
+      "amount": 4
+    },
+    {
+      "type": "mutagen:effect_immunity",
+      "from_stage": "manifestation",
+      "effects": [
+        "minecraft:hunger"
+      ]
+    },
+    {
+      "type": "mutagen:on_hit_effect",
+      "from_stage": "mutation",
+      "effect": "minecraft:hunger",
+      "duration": 140
+    },
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "mutation",
+      "attribute": "minecraft:generic.attack_damage",
+      "amount": 2
+    },
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "mutation",
+      "attribute": "minecraft:generic.movement_speed",
+      "amount": -0.1,
+      "operation": "add_multiplied_total"
+    },
+    {
+      "type": "mutagen:damage_factor",
+      "from_stage": "mutation",
+      "damage_type": "#minecraft:is_drowning",
+      "factor": 1.5
+    },
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "domination",
+      "attribute": "minecraft:generic.armor",
+      "amount": 2
+    },
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "domination",
+      "attribute": "minecraft:generic.knockback_resistance",
+      "amount": 0.25
+    },
+    {
+      "type": "mutagen:climate",
+      "from_stage": "domination",
+      "climate": "cold",
+      "temperature": 0.3,
+      "effects": [
+        "minecraft:slowness",
+        "minecraft:weakness"
+      ]
+    },
+    {
+      "type": "mutagen:no_sleep",
+      "from_stage": "domination"
+    },
+    {
+      "type": "mutagen:diet",
+      "from_stage": "full",
+      "foods": "#mutagen:meat",
+      "description": "mutagen.trait.gameplay.meat"
+    }
+  ],
+  "abilities": [
+    {
+      "type": "mutagen:effect_burst",
+      "from_stage": "manifestation",
+      "name": "mutagen.ability.husk.hide",
+      "cooldown": 500,
+      "cost": {
+        "hunger": 2
+      },
+      "effects": [
+        "minecraft:resistance",
+        "minecraft:fire_resistance"
+      ],
+      "duration": 120
+    },
+    {
+      "type": "mutagen:hex",
+      "from_stage": "mutation",
+      "name": "mutagen.ability.husk.breath",
+      "cooldown": 300,
+      "cost": {
+        "hunger": 2
+      },
+      "range": 6,
+      "radius": 2.5,
+      "effects": [
+        "minecraft:hunger",
+        "minecraft:blindness"
+      ],
+      "duration": 80,
+      "particle": "minecraft:white_ash"
+    },
+    {
+      "type": "mutagen:hex",
+      "from_stage": "full",
+      "name": "mutagen.ability.husk.sandstorm",
+      "cooldown": 1300,
+      "cost": {
+        "hunger": 5
+      },
+      "apex": true,
+      "range": 12,
+      "radius": 6,
+      "effects": [
+        "minecraft:blindness",
+        "minecraft:hunger",
+        "minecraft:slowness"
+      ],
+      "duration": 120,
+      "amplifier": 1,
+      "particle": "minecraft:white_ash"
+    }
+  ],
+  "vision": {
+    "shader": "mutagen:shaders/post/zombie.json",
+    "from_stage": "manifestation"
+  }
+}

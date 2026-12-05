@@ -1,0 +1,210 @@
+{
+  "entity": "minecraft:slime",
+  "color": "#74BE63",
+  "difficulty": 3,
+  "synthesis": {
+    "catalyst": "minecraft:slime_ball",
+    "catalyst_count": 4,
+    "time": 400
+  },
+  "body": {
+    "model_layer": "minecraft:slime",
+    "spread": [
+      "right_leg",
+      "left_leg",
+      "body",
+      "right_arm",
+      "left_arm",
+      "head"
+    ],
+    "skin": "color",
+    "parts": [
+      {
+        "part": "cube",
+        "bone": "head"
+      },
+      {
+        "part": "cube",
+        "bone": "body"
+      },
+      {
+        "part": "cube",
+        "bone": "right_arm"
+      },
+      {
+        "part": "cube",
+        "bone": "left_arm"
+      },
+      {
+        "part": "cube",
+        "bone": "right_leg"
+      },
+      {
+        "part": "cube",
+        "bone": "left_leg"
+      },
+      {
+        "part": "right_eye",
+        "bone": "body",
+        "grow": true
+      },
+      {
+        "part": "left_eye",
+        "bone": "body",
+        "grow": true
+      },
+      {
+        "part": "mouth",
+        "bone": "body",
+        "grow": true
+      }
+    ],
+    "width": 0.95,
+    "height": 1.0,
+    "eye_height": 0.7,
+    "reach": -0.5,
+    "overlays": [
+      {
+        "model_layer": "minecraft:slime#outer",
+        "texture": "minecraft:textures/entity/slime/slime.png"
+      }
+    ]
+  },
+  "traits": [
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "manifestation",
+      "attribute": "minecraft:generic.jump_strength",
+      "amount": 0.1
+    },
+    {
+      "type": "mutagen:effect_immunity",
+      "from_stage": "manifestation",
+      "effects": [
+        "minecraft:poison"
+      ]
+    },
+    {
+      "type": "mutagen:damage_factor",
+      "from_stage": "mutation",
+      "damage_type": "#minecraft:is_fall",
+      "factor": 0
+    },
+    {
+      "type": "mutagen:damage_factor",
+      "from_stage": "mutation",
+      "damage_type": "#minecraft:is_projectile",
+      "factor": 0.6
+    },
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "mutation",
+      "attribute": "minecraft:generic.movement_speed",
+      "amount": -0.1,
+      "operation": "add_multiplied_total"
+    },
+    {
+      "type": "mutagen:mob_neutrality",
+      "from_stage": "mutation",
+      "entities": [
+        "minecraft:slime"
+      ]
+    },
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "domination",
+      "attribute": "minecraft:generic.max_health",
+      "amount": 4
+    },
+    {
+      "type": "mutagen:hop",
+      "from_stage": "domination",
+      "power": 0.42
+    },
+    {
+      "type": "mutagen:damage_factor",
+      "from_stage": "domination",
+      "damage_type": "#minecraft:is_fire",
+      "factor": 1.4
+    },
+    {
+      "type": "mutagen:climate",
+      "from_stage": "domination",
+      "climate": "cold",
+      "temperature": 0.15,
+      "effects": [
+        "minecraft:slowness"
+      ]
+    },
+    {
+      "type": "mutagen:no_offhand",
+      "from_stage": "domination"
+    },
+    {
+      "type": "mutagen:no_tools",
+      "from_stage": "full"
+    },
+    {
+      "type": "mutagen:no_crafting",
+      "from_stage": "full"
+    },
+    {
+      "type": "mutagen:no_building",
+      "from_stage": "full"
+    },
+    {
+      "type": "mutagen:armor_rejection",
+      "from_stage": "full"
+    }
+  ],
+  "abilities": [
+    {
+      "type": "mutagen:leap",
+      "from_stage": "manifestation",
+      "name": "mutagen.ability.slime.bounce",
+      "cooldown": 120,
+      "cost": {
+        "hunger": 1
+      },
+      "power": 0.8,
+      "lift": 0.9
+    },
+    {
+      "type": "mutagen:shockwave",
+      "from_stage": "mutation",
+      "name": "mutagen.ability.slime.splat",
+      "cooldown": 280,
+      "cost": {
+        "hunger": 2
+      },
+      "radius": 3,
+      "damage": 3,
+      "knockback": 1.2,
+      "requires": "ground"
+    },
+    {
+      "type": "mutagen:hex",
+      "from_stage": "full",
+      "name": "mutagen.ability.slime.engulf",
+      "cooldown": 1200,
+      "cost": {
+        "hunger": 5
+      },
+      "apex": true,
+      "radius": 5,
+      "damage": 3,
+      "effects": [
+        "minecraft:slowness",
+        "minecraft:weakness"
+      ],
+      "duration": 120,
+      "amplifier": 2,
+      "particle": "minecraft:item_slime",
+      "sound": "minecraft:entity.slime.attack"
+    }
+  ],
+  "vision": {
+    "shader": "mutagen:shaders/post/slime.json",
+    "from_stage": "manifestation"
+  }
+}

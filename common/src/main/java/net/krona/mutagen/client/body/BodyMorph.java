@@ -121,11 +121,19 @@ public final class BodyMorph {
             }
         }
 
+        if (firstPerson && config.bodyMorph && config.hybridRender && ContinuousMorph.supports(strain)
+                && gene.stage().atLeast(Stage.MANIFESTATION)) {
+            firstPersonArms(model, strain, plan, gene.progress());
+            copyOverlays(model);
+            return;
+        }
+
         if (config.bodyMorph) {
             posture(model, strain, gene.progress());
-            if (!firstPerson && !WolfMorph.supports(strain) && !CompactMorph.supports(strain)) MorphSequence.prepare(model, strain, gene.progress());
+            if (!firstPerson && !JointMorph.supports(strain) && !CompactMorph.supports(strain)) MorphSequence.prepare(model, strain, gene.progress());
             CompactMorph.Frame compact = !firstPerson && config.hybridRender && CompactMorph.supports(strain)
-                    ? new CompactMorph.Frame(model, strain.id().getPath(), gene.progress()) : null;
+                    ? new CompactMorph.Frame(model, strain.profile(), gene.progress()) : null;
+            JointMorph.Frame jointed = jointed(model, strain, plan, gene.progress());
 
             Vector3f core = null;
             // Original torso used to locate the human shoulders, neck, and hips.
@@ -152,7 +160,9 @@ public final class BodyMorph {
                 if (target != null && goal != null) {
                     if (ContinuousMorph.supports(strain) && config.hybridRender && !firstPerson) {
                         WolfMorph.Pose staged;
-                        if (compact != null) {
+                        if (jointed != null) {
+                            staged = jointed.reshape(bone, part, end(strain, target, goal));
+                        } else if (compact != null) {
                             MorphCuboid.Core piece = MorphCuboid.core(target.model());
                             MorphCuboid.Core bodyPiece = MorphCuboid.core(ContinuousMorph.target(strain, plan, Strain.Bone.BODY).model());
                             staged = compact.reshape(bone, part, piece, goal, ContinuousMorph.surface(strain, bone, piece).box(),
@@ -169,9 +179,9 @@ public final class BodyMorph {
                         Vector3f pivot = staged.pivot();
                         FRAME.put(bone, staged.cover(), pivot.x, pivot.y, pivot.z, staged.shape(), false);
                     } else if (SpiderMorph.supports(strain) && !firstPerson) {
-                        SpiderMorph.Pose staged = SpiderMorph.reshape(bone, part, target, goal, gene.progress());
+                        WolfMorph.Pose staged = jointed.reshape(bone, part, end(strain, target, goal));
                         Vector3f pivot = staged.pivot();
-                        FRAME.put(bone, staged.cover(), pivot.x, pivot.y, pivot.z, staged.shape(),
+                        FRAME.put(bone, SpiderMorph.cover(gene.progress()), pivot.x, pivot.y, pivot.z, staged.shape(),
                                 SpiderMorph.phase(gene.progress()) >= 0.64F);
                     } else {
                         reshape(bone, part, target, goal, g, t, time(player) + bone.ordinal() * 7.3F, torso);
@@ -189,6 +199,9 @@ public final class BodyMorph {
             }
         }
 
+        if (config.bodyMorph && config.hybridRender && !firstPerson) {
+            settle(model, strain, gene.progress());
+        }
         BodyMotion.apply(model, player, gene);
         copyOverlays(model);
         if (config.bodyMorph) {
@@ -199,6 +212,114 @@ public final class BodyMorph {
                     overlay(model, bone).visible = false;
                 }
             }
+        }
+    }
+
+    /** Frame for bodies that go down on all fours, or null when the strain uses another sequence. */
+    @Nullable
+    private static JointMorph.Frame jointed(PlayerModel<?> model, Strain strain, MorphPlan plan, float progress) {
+        if (firstPerson || !JointMorph.supports(strain)
+                || !SpiderMorph.supports(strain) && !MutagenConfig.get().hybridRender) {
+            return null;
+        }
+        MorphPlan.Target body = plan.target(Strain.Bone.BODY);
+        Matrix4f goal = FRAME.goal(Strain.Bone.BODY);
+        return new JointMorph.Frame(model, strain.profile(), progress, body == null || goal == null
+                ? JointMorph.End.of(model.body) : end(strain, body, goal));
+    }
+
+    /** The place a bone takes in the creature. The spider is drawn by whole parts, the others by their cores. */
+    private static JointMorph.End end(Strain strain, MorphPlan.Target target, Matrix4f goal) {
+        if (SpiderMorph.supports(strain)) {
+            return JointMorph.End.of(goal, target.align(), target.aligned());
+        }
+        MorphCuboid.Core core = MorphCuboid.core(target.model());
+        return JointMorph.End.of(new Matrix4f(goal).mul(core.relative()), new Quaternionf(), core.box());
+    }
+
+    /**
+     * Keep the body on the ground between its two shapes. A slime shrinks from both ends and would hover, and
+     * the folded legs of a bee or a phantom would sink into the floor.
+     */
+    private static void settle(PlayerModel<?> model, Strain strain, float progress) {
+        boolean slime = strain.profile().equals("slime");
+        if (!slime && !CompactMorph.supports(strain)) {
+            return;
+        }
+        float p = Infection.overall(progress);
+        float weight = window(p, 0.05F, 0.25F) * (1.0F - window(p, 0.90F, 1.0F));
+        float lowest = -Float.MAX_VALUE;
+        // The slime's core ends above the ground, inside its jelly. Other bodies reach the ground.
+        float ground = JointMorph.GROUND;
+        if (slime) {
+            MorphPlan plan = MorphPlan.of(strain);
+            float last = -Float.MAX_VALUE;
+            for (Strain.Bone bone : Strain.Bone.values()) {
+                Matrix4f goal = FRAME.goal(bone);
+                MorphPlan.Target target = ContinuousMorph.target(strain, plan, bone);
+                if (goal != null && target != null) {
+                    MorphCuboid.Core core = MorphCuboid.core(target.model());
+                    Matrix4f placed = new Matrix4f(goal).mul(core.relative());
+                    last = Math.max(last, Poses.pivot(placed).y
+                            + ContinuousMorph.surface(strain, bone, core).box().maxY() * Poses.scale(placed));
+                }
+            }
+            float t = ContinuousMorph.customPhase(strain, Strain.Bone.BODY, progress);
+            ground += (Math.min(last, ground) - ground) * t * t * t;
+        }
+        for (Strain.Bone bone : Strain.Bone.values()) {
+            Box shape = FRAME.shape(bone);
+            if (shape != null) {
+                lowest = Math.max(lowest, shape.rotated(Poses.rotation(bone(model, bone))).maxY() + FRAME.pivot(bone)[1]);
+            }
+        }
+        float shift = lowest - ground;
+        if (lowest == -Float.MAX_VALUE || !slime && shift < 0.0F) {
+            return;
+        }
+        for (Strain.Bone bone : Strain.Bone.values()) {
+            bone(model, bone).y -= shift * weight;
+            FRAME.pivot(bone)[1] -= shift * weight;
+        }
+    }
+
+    /**
+     * Since 0.2.2 the first-person arm is the same continuously deforming mesh as in third person, with the
+     * same pixel infection. Take the shape the arm has at this progress, but keep the shoulder pivot and the
+     * vanilla first-person orientation so the arm stays attached to the camera. Hide the human arm and
+     * sleeve; {@link ContinuousMorphRenderer#renderBone} draws the mesh after vanilla.
+     */
+    private static void firstPersonArms(PlayerModel<?> model, Strain strain, MorphPlan plan, float progress) {
+        for (Strain.Bone bone : new Strain.Bone[]{Strain.Bone.RIGHT_ARM, Strain.Bone.LEFT_ARM}) {
+            MorphPlan.Target target = ContinuousMorph.target(strain, plan, bone);
+            if (target == null) {
+                continue;
+            }
+            ModelPart part = bone(model, bone);
+            PartPose saved = part.storePose();
+            Matrix4f goal = plan.pose(target);
+            FRAME.goal[bone.ordinal()] = goal;
+            WolfMorph.Pose staged = ContinuousMorph.reshape(strain, bone, part, MorphCuboid.core(target.model()),
+                    goal, progress);
+            part.loadPose(saved);
+            part.xScale = 1.0F;
+            part.yScale = 1.0F;
+            part.zScale = 1.0F;
+            Box shape = staged.shape();
+            if (ContinuousMorph.merged(strain, bone)) {
+                // A bone that melts into a shared volume has its box far from the shoulder. Keep the size,
+                // but hang it from the shoulder or the arm would slide off the screen.
+                Box human = Box.of(part);
+                float dx = (human.minX() + human.maxX() - shape.minX() - shape.maxX()) / 2.0F;
+                float dz = (human.minZ() + human.maxZ() - shape.minZ() - shape.maxZ()) / 2.0F;
+                float dy = human.minY() - shape.minY();
+                shape = new Box(shape.minX() + dx, shape.minY() + dy, shape.minZ() + dz,
+                        shape.maxX() + dx, shape.maxY() + dy, shape.maxZ() + dz);
+            }
+            FRAME.put(bone, staged.material(), part.x, part.y, part.z, shape, false);
+            FRAME.firstPersonMesh = true;
+            part.visible = false;
+            overlay(model, bone).visible = false;
         }
     }
 
@@ -434,6 +555,8 @@ public final class BodyMorph {
      */
     public static final class Frame {
         private int owner = Integer.MIN_VALUE;
+        /** The first-person arms in this frame are continuous meshes, drawn after vanilla. */
+        private boolean firstPersonMesh;
         private final float[] phase = new float[Strain.Bone.values().length];
         private final float[][] pivot = new float[Strain.Bone.values().length][3];
         private final Box[] shape = new Box[Strain.Bone.values().length];
@@ -445,6 +568,7 @@ public final class BodyMorph {
 
         private void clear(int entity) {
             owner = entity;
+            firstPersonMesh = false;
             java.util.Arrays.fill(phase, 0.0F);
             java.util.Arrays.fill(shape, null);
             java.util.Arrays.fill(leg, false);
@@ -474,6 +598,10 @@ public final class BodyMorph {
 
         public float phase(Strain.Bone bone) {
             return phase[bone.ordinal()];
+        }
+
+        public boolean firstPersonMesh() {
+            return firstPersonMesh;
         }
 
         /** Once the arm has become mostly a leg, skip rendering any item held in it. */

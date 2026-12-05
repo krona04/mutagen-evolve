@@ -33,3 +33,6 @@ run-data/
 # Local smoke test logs
 server-test.log
 neoforge-test.log
+
+# Local site generator
+/tools/

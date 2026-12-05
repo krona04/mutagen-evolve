@@ -1,0 +1,216 @@
+{
+  "entity": "minecraft:cave_spider",
+  "color": "#1F4F55",
+  "difficulty": 3,
+  "scale": 0.7,
+  "parent": {
+    "strain": "mutagen:spider",
+    "research": 50
+  },
+  "synthesis": {
+    "catalyst": "minecraft:fermented_spider_eye",
+    "catalyst_count": 1,
+    "time": 400
+  },
+  "body": {
+    "model_layer": "minecraft:cave_spider",
+    "spread": [
+      "body",
+      "head",
+      "right_arm",
+      "left_arm",
+      "right_leg",
+      "left_leg"
+    ],
+    "skin": "color",
+    "parts": [
+      {
+        "part": "head"
+      },
+      {
+        "part": "body0",
+        "bone": "body"
+      },
+      {
+        "part": "right_front_leg",
+        "bone": "right_arm"
+      },
+      {
+        "part": "left_front_leg",
+        "bone": "left_arm"
+      },
+      {
+        "part": "right_hind_leg",
+        "bone": "right_leg"
+      },
+      {
+        "part": "left_hind_leg",
+        "bone": "left_leg"
+      },
+      {
+        "part": "body1",
+        "bone": "body",
+        "grow": true
+      },
+      {
+        "part": "right_middle_front_leg",
+        "bone": "body",
+        "grow": true
+      },
+      {
+        "part": "left_middle_front_leg",
+        "bone": "body",
+        "grow": true
+      },
+      {
+        "part": "right_middle_hind_leg",
+        "bone": "body",
+        "grow": true
+      },
+      {
+        "part": "left_middle_hind_leg",
+        "bone": "body",
+        "grow": true
+      }
+    ],
+    "reach": -0.3,
+    "overlays": [
+      {
+        "texture": "minecraft:textures/entity/spider_eyes.png",
+        "emissive": true
+      }
+    ]
+  },
+  "traits": [
+    {
+      "type": "mutagen:web_walker",
+      "from_stage": "manifestation"
+    },
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "manifestation",
+      "attribute": "minecraft:generic.movement_speed",
+      "amount": 0.08,
+      "operation": "add_multiplied_total"
+    },
+    {
+      "type": "mutagen:on_hit_effect",
+      "from_stage": "mutation",
+      "effect": "minecraft:poison",
+      "duration": 80
+    },
+    {
+      "type": "mutagen:wall_climb",
+      "from_stage": "mutation"
+    },
+    {
+      "type": "mutagen:permanent_effect",
+      "from_stage": "mutation",
+      "effect": "minecraft:night_vision"
+    },
+    {
+      "type": "mutagen:mob_neutrality",
+      "from_stage": "mutation",
+      "entities": [
+        "minecraft:spider",
+        "minecraft:cave_spider"
+      ]
+    },
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "mutation",
+      "attribute": "minecraft:generic.max_health",
+      "amount": -6
+    },
+    {
+      "type": "mutagen:damage_factor",
+      "from_stage": "mutation",
+      "damage_type": "#minecraft:is_fire",
+      "factor": 1.35
+    },
+    {
+      "type": "mutagen:light_sensitivity",
+      "from_stage": "domination",
+      "min_light": 12,
+      "effects": [
+        "minecraft:weakness",
+        "minecraft:slowness"
+      ]
+    },
+    {
+      "type": "mutagen:armor_rejection",
+      "from_stage": "domination",
+      "slots": [
+        "head"
+      ]
+    },
+    {
+      "type": "mutagen:no_offhand",
+      "from_stage": "domination"
+    },
+    {
+      "type": "mutagen:no_tools",
+      "from_stage": "full"
+    },
+    {
+      "type": "mutagen:no_crafting",
+      "from_stage": "full"
+    },
+    {
+      "type": "mutagen:no_building",
+      "from_stage": "full"
+    },
+    {
+      "type": "mutagen:armor_rejection",
+      "from_stage": "full"
+    }
+  ],
+  "abilities": [
+    {
+      "type": "mutagen:leap",
+      "from_stage": "manifestation",
+      "name": "mutagen.ability.cave_spider.skitter",
+      "cooldown": 100,
+      "cost": {
+        "hunger": 1
+      },
+      "power": 1.0,
+      "lift": 0.35
+    },
+    {
+      "type": "mutagen:lunge",
+      "from_stage": "mutation",
+      "name": "mutagen.ability.cave_spider.bite",
+      "cooldown": 260,
+      "cost": {
+        "hunger": 2
+      },
+      "range": 8,
+      "power": 1.4,
+      "damage": 3
+    },
+    {
+      "type": "mutagen:hex",
+      "from_stage": "full",
+      "name": "mutagen.ability.cave_spider.brood",
+      "cooldown": 1100,
+      "cost": {
+        "hunger": 4
+      },
+      "apex": true,
+      "range": 10,
+      "radius": 4,
+      "effects": [
+        "minecraft:poison",
+        "minecraft:slowness"
+      ],
+      "duration": 120,
+      "amplifier": 1,
+      "particle": "minecraft:item_slime"
+    }
+  ],
+  "vision": {
+    "shader": "minecraft:shaders/post/spider.json",
+    "from_stage": "manifestation"
+  }
+}

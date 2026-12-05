@@ -45,7 +45,8 @@ public final class Strain {
             Body.CODEC.optionalFieldOf("body", Body.DEFAULT).forGetter(Strain::body),
             Traits.CODEC.listOf().optionalFieldOf("traits", List.of()).forGetter(Strain::traits),
             Abilities.CODEC.listOf().optionalFieldOf("abilities", List.of()).forGetter(Strain::abilities),
-            Vision.CODEC.optionalFieldOf("vision").forGetter(Strain::vision)
+            Vision.CODEC.optionalFieldOf("vision").forGetter(Strain::vision),
+            Parent.CODEC.optionalFieldOf("parent").forGetter(Strain::parent)
     ).apply(instance, Strain::new));
 
     private final ResourceLocation id;
@@ -58,6 +59,7 @@ public final class Strain {
     private final List<Trait> traits;
     private final List<Ability> abilities;
     private final Optional<Vision> vision;
+    private final Optional<Parent> parent;
     /** Precompute the active traits for each stage because they are queried every second. */
     private final List<List<Trait>> byStage;
     /** Precompute each bone's place in the infection order because it is queried every frame. */
@@ -65,9 +67,10 @@ public final class Strain {
 
     public Strain(ResourceLocation id, EntityType<?> entityType, int color, float targetScale, int difficulty,
                   Synthesis synthesis, Body body, List<Trait> traits, List<Ability> abilities,
-                  Optional<Vision> vision) {
+                  Optional<Vision> vision, Optional<Parent> parent) {
         this.id = id;
         this.vision = vision;
+        this.parent = parent;
         this.entityType = entityType;
         this.color = color & 0xFFFFFF;
         this.targetScale = targetScale;
@@ -181,7 +184,20 @@ public final class Strain {
      * datapack strain such as {@code my_pack:zombie} does not share the built-in zombie's timing.
      */
     public String profile() {
-        return id.getNamespace().equals("mutagen") ? id.getPath() : "custom";
+        if (!id.getNamespace().equals("mutagen")) {
+            return "custom";
+        }
+        // Built-in varieties such as the husk move through their parent's choreography.
+        return parent.map(Parent::strain).filter(key -> key.getNamespace().equals("mutagen"))
+                .map(ResourceLocation::getPath).orElse(id.getPath());
+    }
+
+    /**
+     * The species this strain is a variety of, such as the zombie for the husk. Since 0.2.2 the gene tree
+     * lists varieties under their parent, and synthesis needs research of the parent as well.
+     */
+    public Optional<Parent> parent() {
+        return parent;
     }
 
     public int spreadIndex(Bone bone) {
@@ -224,6 +240,22 @@ public final class Strain {
         public Item catalyst() {
             return catalystItem.orElseGet(MutagenItems.CATALYST);
         }
+    }
+
+    /**
+     * Parent species and the research of it that synthesis requires. Write it as {@code "mutagen:zombie"}
+     * or as {@code {"strain": "mutagen:zombie", "research": 50}}.
+     */
+    public record Parent(ResourceLocation strain, float research) {
+        public static final float DEFAULT_RESEARCH = 50.0F;
+
+        private static final Codec<Parent> FULL = RecordCodecBuilder.create(instance -> instance.group(
+                ResourceLocation.CODEC.fieldOf("strain").forGetter(Parent::strain),
+                Codec.floatRange(0.0F, 100.0F).optionalFieldOf("research", DEFAULT_RESEARCH).forGetter(Parent::research)
+        ).apply(instance, Parent::new));
+
+        public static final Codec<Parent> CODEC = Codec.withAlternative(FULL,
+                ResourceLocation.CODEC.xmap(strain -> new Parent(strain, DEFAULT_RESEARCH), Parent::strain));
     }
 
     /** Player bone that the creature part attaches to. */

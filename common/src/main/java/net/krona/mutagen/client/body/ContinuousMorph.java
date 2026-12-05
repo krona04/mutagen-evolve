@@ -33,8 +33,8 @@ public final class ContinuousMorph {
     /** Built-in strains with custom transformation sequences. */
     public static boolean builtIn(Strain strain) {
         if (!strain.id().getNamespace().equals("mutagen")) return false;
-        return switch(strain.id().getPath()) {
-            case "wolf", "zombie", "drowned", "skeleton", "piglin", "enderman", "creeper",
+        return switch(strain.profile()) {
+            case "wolf", "cat", "zombie", "drowned", "skeleton", "piglin", "enderman", "creeper",
                     "bee", "guardian", "phantom", "blaze" -> true;
             default -> false;
         };
@@ -42,7 +42,7 @@ public final class ContinuousMorph {
 
     /** Profile name for the timing tables, either built-in or {@code "custom"}. */
     public static String profile(Strain strain) {
-        return builtIn(strain) ? strain.id().getPath() : "custom";
+        return builtIn(strain) ? strain.profile() : "custom";
     }
 
     /** The shared morph needs a torso and at least one cube in each target part. */
@@ -64,11 +64,11 @@ public final class ContinuousMorph {
     public static WolfMorph.Pose reshape(Strain strain, Strain.Bone bone, ModelPart part,
                                           MorphCuboid.Core core, Matrix4f rootGoal, float progress) {
         if(!merged(strain,bone)) {
-            if(builtIn(strain)) return reshape(strain.id().getPath(),bone,part,core,rootGoal,progress);
-            return reshapeBox(part,core,rootGoal,core.box(),customPhase(strain,bone,progress),progress);
+            if(builtIn(strain)) return reshape(strain.profile(),bone,part,core,rootGoal,progress);
+            return reshapeBox(part,core,rootGoal,whole(strain,core),customPhase(strain,bone,progress),progress);
         }
         float t=builtIn(strain)
-                ? net.krona.mutagen.strain.TransformationProgress.dimensions(strain.id().getPath(),progress)
+                ? net.krona.mutagen.strain.TransformationProgress.dimensions(strain.profile(),progress)
                 : customPhase(strain,bone,progress);
         return reshapeBox(part,core,rootGoal,surface(strain,bone,core).box(),t,progress);
     }
@@ -78,13 +78,15 @@ public final class ContinuousMorph {
      * full form.
      */
     public static float customPhase(Strain strain, Strain.Bone bone, float progress) {
+        // A slime sinks into its cube as one mass. Staggered bones would tear it into slices.
+        if (strain.profile().equals("slime")) return MorphSequence.window(Infection.overall(progress), 0.10F, 1);
         return MorphSequence.window(Infection.overall(progress), 0.04F + 0.06F * strain.spreadIndex(bone), 1);
     }
 
     public static WolfMorph.Pose reshape(String strain, Strain.Bone bone, ModelPart part,
                                           MorphCuboid.Core core, Matrix4f rootGoal, float progress) {
-        if (strain.equals("wolf")) return WolfMorph.reshape(bone,part,core,rootGoal,progress);
-        float t=MorphSequence.bone(strain,bone,Infection.overall(progress));
+        if (strain.equals("enderman")) return stretch(part,core,rootGoal,progress);
+        float t=JointMorph.supports(strain)?JointMorph.phase(strain,progress):MorphSequence.bone(strain,bone,Infection.overall(progress));
         return reshapeBox(part,core,rootGoal,core.box(),t,progress);
     }
 
@@ -102,13 +104,35 @@ public final class ContinuousMorph {
         return new WolfMorph.Pose(pivot,shape,MorphSequence.window(Infection.overall(progress),0.10F,1));
     }
 
+    /**
+     * The enderman grows tall first and thin second. Every bone shares one length phase, so the growing legs
+     * lift the hips, shoulders and head together and no joint opens or sinks into the torso.
+     */
+    private static WolfMorph.Pose stretch(ModelPart part, MorphCuboid.Core core, Matrix4f rootGoal, float progress) {
+        float p=Infection.overall(progress);
+        float tall=net.krona.mutagen.strain.TransformationProgress.dimensions("enderman",progress);
+        float thin=MorphSequence.window(p,0.38F,1);
+        Matrix4f goal=new Matrix4f(rootGoal).mul(core.relative());
+        Vector3f end=Poses.pivot(goal);
+        Vector3f pivot=new Vector3f(part.x+(end.x-part.x)*thin,part.y+(end.y-part.y)*tall,part.z+(end.z-part.z)*thin);
+        Poses.setRotation(part,Poses.rotation(part).slerp(Poses.rotation(goal),tall));
+        Box original=Box.of(part), last=core.box().times(Poses.scale(goal));
+        Box narrow=original.lerp(last,thin), high=original.lerp(last,tall);
+        Box shape=new Box(narrow.minX(),high.minY(),narrow.minZ(),narrow.maxX(),high.maxY(),narrow.maxZ());
+        Box.Fit fit=original.fit(shape);
+        part.xScale=fit.scale().x; part.yScale=fit.scale().y; part.zScale=fit.scale().z;
+        Vector3f position=BodyMorph.rotate(part,fit.offset()).add(pivot);
+        part.setPos(position.x,position.y,position.z);
+        return new WolfMorph.Pose(pivot,shape,MorphSequence.window(p,0.10F,1));
+    }
+
     public static MorphPlan.Target target(Strain strain, MorphPlan plan, Strain.Bone bone) {
         MorphPlan.Target target=plan.target(bone);
         if(target!=null) return target;
         if(bone!=Strain.Bone.BODY && strain.body().absorb().contains(bone)) return plan.target(Strain.Bone.BODY);
         // Merge unmatched bones into the torso.
         if(bone!=Strain.Bone.BODY && !builtIn(strain)) return plan.target(Strain.Bone.BODY);
-        if(bone==Strain.Bone.BODY && strain.id().getPath().equals("blaze"))
+        if(bone==Strain.Bone.BODY && strain.profile().equals("blaze"))
             return plan.grown().stream().filter(t -> t.part().part().equals("part0")).findFirst().orElse(null);
         return null;
     }
@@ -145,11 +169,38 @@ public final class ContinuousMorph {
     public static MorphCuboid.Surface surface(Strain strain, Strain.Bone bone, MorphCuboid.Core core) {
         if(!builtIn(strain)) {
             List<Strain.Bone> group=sharers(strain,bone);
-            return MorphCuboid.surface(core.cube(),group.size()>1?share(core.box(),bone,group):core.box());
+            Box whole=whole(strain,core);
+            Box piece=group.size()>1?share(core.box(),bone,group):core.box();
+            // Let the magma cube's two halves overlap a little, so no slit shows while they close.
+            if(group.size()==2 && !whole.equals(core.box())) piece=new Box(java.lang.Math.max(core.box().minX(),piece.minX()-1),
+                    piece.minY(),piece.minZ(),java.lang.Math.min(core.box().maxX(),piece.maxX()+1),piece.maxY(),piece.maxZ());
+            MorphCuboid.Surface surface=MorphCuboid.surface(core.cube(),piece);
+            // Stretch the slab's own texture: the row below it may belong to another cube.
+            return whole.equals(core.box())?surface:stretch(surface,core.box(),whole);
         }
         MorphCuboid.Surface surface = MorphCuboid.surface(core.cube(),partition(core.box(),bone,strain.body().absorb().size()));
-        if (!strain.id().getPath().equals("phantom") || bone!=Strain.Bone.RIGHT_ARM && bone!=Strain.Bone.LEFT_ARM) return surface;
-        return MorphCuboid.rotate(surface,CompactMorph.alignment(strain.id().getPath(),bone,core.box()).conjugate());
+        if (!strain.profile().equals("phantom") || bone!=Strain.Bone.RIGHT_ARM && bone!=Strain.Bone.LEFT_ARM) return surface;
+        return MorphCuboid.rotate(surface,CompactMorph.alignment(strain.profile(),bone,core.box()).conjugate());
+    }
+
+    private static MorphCuboid.Surface stretch(MorphCuboid.Surface surface, Box from, Box to) {
+        float scale=to.size().y/from.size().y;
+        List<MorphCuboid.Vertex> vertices=new ArrayList<>();
+        for(var v:surface.vertices()) vertices.add(new MorphCuboid.Vertex(v.x(),
+                (to.minY()+(v.y()*16-from.minY())*scale)/16,v.z(),v.u(),v.v(),v.nx(),v.ny(),v.nz()));
+        Box b=surface.box();
+        return new MorphCuboid.Surface(new Box(b.minX(),to.minY()+(b.minY()-from.minY())*scale,b.minZ(),
+                b.maxX(),to.minY()+(b.maxY()-from.minY())*scale,b.maxZ()),List.copyOf(vertices),to);
+    }
+
+    /**
+     * The volume a target part stands for. The magma cube is a stack of eight thin slabs; four of them serve
+     * as targets, each also covering the slab below it, so the stack has no gaps.
+     */
+    private static Box whole(Strain strain, MorphCuboid.Core core) {
+        Box box=core.box();
+        if(strain.entityType()!=net.minecraft.world.entity.EntityType.MAGMA_CUBE || box.size().y>1.01F) return box;
+        return new Box(box.minX(),box.minY(),box.minZ(),box.maxX(),box.maxY()+1,box.maxZ());
     }
 
     public static Box partition(Box whole, Strain.Bone bone, int absorbed) {

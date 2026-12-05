@@ -72,6 +72,15 @@ public interface Trait {
     default void onMeleeHit(ServerPlayer player, LivingEntity target, Stage stage) {
     }
 
+    /** An arrow shot by the player hit a target. Server only. */
+    default void onArrowHit(ServerPlayer player, LivingEntity target, Stage stage) {
+    }
+
+    /** Whether the cold of powder snow cannot freeze the player. Check both sides. */
+    default boolean resistsFreezing(Stage stage) {
+        return false;
+    }
+
     /** The player was hit in melee. Server only. */
     default void onMeleeHurt(ServerPlayer player, LivingEntity attacker, Stage stage) {
     }

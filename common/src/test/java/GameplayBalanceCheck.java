@@ -100,10 +100,16 @@ public final class GameplayBalanceCheck {
                     check(!type.equals("mutagen:no_eating")&&!type.equals("mutagen:inventory_limit"),id+" no free energy or locked backpack");
                 }
                 check(advantage&&weakness,id+" has advantages and tradeoffs");
+                if (parsed.parent().isPresent()) {
+                    String parent=parsed.parent().get().strain().getPath();
+                    check(Files.exists(resources.resolve("data/mutagen/mutagen/strains/"+parent+".json")),id+" parent strain ships");
+                    check(parsed.profile().equals(parent),id+" uses its parent's transformation");
+                    check(parsed.parent().get().research()>0,id+" parent research gate");
+                }
                 strains++;
             }
         }
-        check(strains==12&&abilities==36,"Complete shipped roster");
+        check(strains==18&&abilities==54,"Complete shipped roster");
         System.out.println("Gameplay checks passed: "+checks+" checks, "+strains+" strains, "+abilities+" abilities.");
     }
 
@@ -127,6 +133,17 @@ public final class GameplayBalanceCheck {
         MutagenData loaded = new MutagenData();
         loaded.load(saved.save());
         check(loaded.gene(emptyId) == null, "Legacy empty gene no longer occupies a slot");
+        MutagenData timed = new MutagenData();
+        timed.getOrCreate(activeId).setProgress(40.0F);
+        timed.putCooldown(new MutagenData.Cooldown(activeId, 2, 12_000L, 1_400));
+        timed.putCooldown(new MutagenData.Cooldown(activeId, 0, 500L, 200));
+        MutagenData restarted = new MutagenData();
+        restarted.load(timed.save());
+        check(restarted.cooldown(activeId, 2) != null && restarted.cooldown(activeId, 2).remaining(11_000L) == 1_000L,
+                "Cooldowns survive a server restart");
+        restarted.pruneCooldowns(11_000L);
+        check(restarted.cooldown(activeId, 0) == null && restarted.cooldown(activeId, 2) != null,
+                "Expired cooldowns are dropped from the save");
         check(loaded.gene(pendingId).pending() == 5.0F, "Unabsorbed doses survive loading");
         Strains.replace(List.of(active));
         try {

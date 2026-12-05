@@ -36,6 +36,15 @@ public final class MorphCuboid {
         return new Box(cube.minX, cube.minY, cube.minZ, cube.maxX, cube.maxY, cube.maxZ);
     }
 
+    public static Box bounds(List<Vertex> vertices) {
+        float[] b={Float.MAX_VALUE,Float.MAX_VALUE,Float.MAX_VALUE,-Float.MAX_VALUE,-Float.MAX_VALUE,-Float.MAX_VALUE};
+        for(Vertex v:vertices) {
+            float[] p={v.x*16,v.y*16,v.z*16};
+            for(int i=0;i<3;i++) { b[i]=Math.min(b[i],p[i]); b[i+3]=Math.max(b[i+3],p[i]); }
+        }
+        return new Box(b[0],b[1],b[2],b[3],b[4],b[5]);
+    }
+
     public static Core core(ModelPart root) {
         Core cached = CORES.get(root);
         if (cached != null) return cached;

@@ -22,8 +22,9 @@ public final class MorphSequence {
             case "drowned" -> window(p, bone == Strain.Bone.HEAD ? 0.08F : arm ? 0.18F : 0.32F, 1);
             case "skeleton" -> window(p, arm || leg ? 0.04F : 0.25F, 1);
             case "piglin" -> window(p, bone == Strain.Bone.HEAD ? 0.04F : arm ? 0.22F : 0.36F, 1);
-            case "enderman" -> window(p, arm || leg ? 0.04F : bone == Strain.Bone.BODY ? 0.24F : 0.38F, 1);
+            case "enderman" -> window(p, 0.04F, 1);
             case "creeper" -> window(p, bone == Strain.Bone.BODY ? 0.12F : arm ? 0.32F : 0.22F, 1);
+            case "cat" -> window(p, 0.18F, 1);
             case "wolf" -> window(p, bone == Strain.Bone.HEAD ? 0.12F : arm ? 0.30F : 0.24F, 1);
             case "phantom" -> window(p, arm ? 0.06F : leg ? 0.58F : 0.30F, 1);
             case "bee" -> bone == Strain.Bone.BODY ? TransformationProgress.beeBody(21 + 79 * p)
@@ -36,15 +37,15 @@ public final class MorphSequence {
 
     public static boolean supports(Strain strain) {
         if (!strain.id().getNamespace().equals("mutagen")) return false;
-        return switch (strain.id().getPath()) {
-            case "zombie", "drowned", "skeleton", "piglin", "enderman", "creeper", "wolf",
+        return switch (strain.profile()) {
+            case "zombie", "drowned", "skeleton", "piglin", "enderman", "creeper", "wolf", "cat",
                     "phantom", "bee", "guardian", "blaze" -> true;
             default -> false;
         };
     }
 
     public static float phase(Strain strain, Strain.Bone bone, float progress) {
-        if (supports(strain)) return bone(strain.id().getPath(), bone, Infection.overall(progress));
+        if (supports(strain)) return bone(strain.profile(), bone, Infection.overall(progress));
         return Math.min(1, Infection.overall(progress) * 0.85F
                 + Infection.bonePhase(strain, bone, progress) * 0.15F);
     }
@@ -54,7 +55,7 @@ public final class MorphSequence {
         if (!supports(strain)) return;
         float p = Infection.overall(progress);
         float tension = window(p, 0.05F, 0.35F) * (1 - window(p, 0.60F, 1));
-        switch (strain.id().getPath()) {
+        switch (strain.profile()) {
             case "zombie", "drowned" -> {
                 model.rightArm.xRot -= 0.65F * tension;
                 model.leftArm.xRot -= 0.65F * tension;
@@ -65,12 +66,6 @@ public final class MorphSequence {
                 model.leftArm.zRot -= 0.12F * tension;
             }
             case "piglin" -> model.head.xRot -= 0.15F * tension;
-            case "enderman" -> {
-                model.head.xRot += 0.18F * tension;
-                model.rightArm.zRot += 0.08F * tension;
-                model.leftArm.zRot -= 0.08F * tension;
-            }
-            case "wolf", "creeper" -> model.body.xRot += 0.35F * tension;
             case "phantom" -> {
                 model.rightArm.zRot += 0.65F * tension;
                 model.leftArm.zRot -= 0.65F * tension;
@@ -91,8 +86,10 @@ public final class MorphSequence {
 
     public static float growth(Strain strain, MorphPlan.Target target, float progress) {
         if (SpiderMorph.supports(strain)) return SpiderMorph.growth(target, progress);
+        // A slime's face appears once the body has settled into a cube.
+        if (strain.profile().equals("slime")) return window(Infection.overall(progress), 0.60F, 0.97F);
         if (!supports(strain)) return Infection.bonePhase(strain, target.part().bone(), progress);
-        return growth(strain.id().getPath(), target.part().part(), target.index(), Infection.overall(progress));
+        return growth(strain.profile(), target.part().part(), target.index(), Infection.overall(progress));
     }
 
     public static float growth(String strain, String part, int index, float p) {
@@ -100,7 +97,7 @@ public final class MorphSequence {
             case "bee" -> window(p, part.contains("wing") ? 0.20F : 0.55F, part.contains("wing") ? 0.70F : 0.95F);
             case "guardian" -> window(p, 0.40F, 0.90F);
             case "phantom" -> window(p, 0.40F, 0.90F);
-            case "wolf" -> window(p, part.contains("tail") ? 0.08F : 0.32F, 0.76F);
+            case "wolf", "cat" -> window(p, part.contains("tail") ? 0.08F : 0.24F, 0.76F);
             case "blaze" -> window(p, 0.08F + (index % 3) * 0.06F, 0.68F);
             default -> window(p, 0.18F, 0.90F);
         };

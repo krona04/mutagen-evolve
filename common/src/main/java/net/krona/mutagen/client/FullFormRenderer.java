@@ -98,6 +98,10 @@ public final class FullFormRenderer {
         }
         Entity created = type.create(level);
         if (created instanceof LivingEntity living) {
+            if (living instanceof net.minecraft.world.entity.monster.Slime slime) {
+                // A fresh slime is the tiny one. Use the middle size, about one block.
+                slime.setSize(2, true);
+            }
             DUMMIES.put(type, living);
             return living;
         }
@@ -183,7 +187,35 @@ public final class FullFormRenderer {
         ResourceLocation texture = ((EntityRenderer<LivingEntity>) renderer).getTextureLocation(dummy);
         arm.render(poseStack, buffer.getBuffer(RenderType.entitySolid(texture)),
                 packedLight, OverlayTexture.NO_OVERLAY);
+        renderArmOverlays(player, arm, rightHand, poseStack, buffer, packedLight);
         return true;
+    }
+
+    /**
+     * Draw the same arm from the strain's extra layers, such as the drowned's torn sleeve. Without them the
+     * drowned's arm is a flat block, because vanilla keeps its detail in the outer layer.
+     */
+    private static void renderArmOverlays(Player player, ModelPart arm, boolean rightHand, PoseStack poseStack,
+                                          MultiBufferSource buffer, int packedLight) {
+        MutagenData.Gene gene = MutagenPlayer.of(player).primary();
+        Strain strain = gene == null ? null : Strains.get(gene.strainId());
+        if (strain == null) {
+            return;
+        }
+        String name = rightHand ? "right_arm" : "left_arm";
+        for (Strain.Overlay overlay : strain.body().overlays()) {
+            ModelPart root = net.krona.mutagen.client.body.MorphPlan.layerRoot(
+                    overlay.modelLayer().orElse(strain.modelLayer()), strain);
+            if (root == null || !root.hasChild(name)) {
+                continue;
+            }
+            ModelPart layer = root.getChild(name);
+            layer.copyFrom(arm);
+            RenderType type = overlay.emissive() ? RenderType.eyes(overlay.texture())
+                    : RenderType.entityCutoutNoCull(overlay.texture());
+            layer.render(poseStack, buffer.getBuffer(type), overlay.emissive() ? 0xF000F0 : packedLight,
+                    OverlayTexture.NO_OVERLAY);
+        }
     }
 
     /**
@@ -202,6 +234,18 @@ public final class FullFormRenderer {
         }
         Strain strain = Strains.get(gene.strainId());
         if (strain == null) {
+            return;
+        }
+        // The same deforming mesh as in third person, so the hand matches the body.
+        net.krona.mutagen.client.body.BodyMorph.Frame frame = net.krona.mutagen.client.body.BodyMorph.frame(player);
+        if (frame != null && frame.firstPersonMesh()) {
+            Strain.Bone bone = right ? Strain.Bone.RIGHT_ARM : Strain.Bone.LEFT_ARM;
+            if (frame.shape(bone) != null) {
+                net.minecraft.client.model.PlayerModel<?> model = ((net.minecraft.client.renderer.entity.player.PlayerRenderer)
+                        Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player)).getModel();
+                net.krona.mutagen.client.body.ContinuousMorphRenderer.renderBone(model, player, strain,
+                        gene.progress(), frame, bone, poseStack, buffer, packedLight);
+            }
             return;
         }
 

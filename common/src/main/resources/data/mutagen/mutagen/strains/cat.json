@@ -1,0 +1,178 @@
+{
+  "entity": "minecraft:cat",
+  "color": "#D08B4C",
+  "difficulty": 2,
+  "synthesis": {
+    "catalyst": "minecraft:cod",
+    "catalyst_count": 3,
+    "time": 350
+  },
+  "body": {
+    "model_layer": "minecraft:cat",
+    "spread": [
+      "head",
+      "body",
+      "right_arm",
+      "left_arm",
+      "right_leg",
+      "left_leg"
+    ],
+    "skin": "color",
+    "parts": [
+      {
+        "part": "head"
+      },
+      {
+        "part": "body"
+      },
+      {
+        "part": "right_front_leg",
+        "bone": "right_arm"
+      },
+      {
+        "part": "left_front_leg",
+        "bone": "left_arm"
+      },
+      {
+        "part": "right_hind_leg",
+        "bone": "right_leg"
+      },
+      {
+        "part": "left_hind_leg",
+        "bone": "left_leg"
+      },
+      {
+        "part": "tail1",
+        "bone": "body",
+        "grow": true
+      },
+      {
+        "part": "tail2",
+        "bone": "body",
+        "grow": true
+      }
+    ]
+  },
+  "traits": [
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "manifestation",
+      "attribute": "minecraft:generic.movement_speed",
+      "amount": 0.1,
+      "operation": "add_multiplied_total"
+    },
+    {
+      "type": "mutagen:repel",
+      "from_stage": "manifestation",
+      "entities": [
+        "minecraft:creeper",
+        "minecraft:phantom"
+      ],
+      "radius": 8,
+      "description": "mutagen.trait.cat.repel"
+    },
+    {
+      "type": "mutagen:damage_factor",
+      "from_stage": "mutation",
+      "damage_type": "#minecraft:is_fall",
+      "factor": 0
+    },
+    {
+      "type": "mutagen:permanent_effect",
+      "from_stage": "mutation",
+      "effect": "minecraft:night_vision"
+    },
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "mutation",
+      "attribute": "minecraft:generic.max_health",
+      "amount": -6
+    },
+    {
+      "type": "mutagen:fear",
+      "from_stage": "domination",
+      "entities": [
+        "minecraft:wolf"
+      ],
+      "radius": 7,
+      "description": "mutagen.trait.cat.wolves"
+    },
+    {
+      "type": "mutagen:no_offhand",
+      "from_stage": "domination"
+    },
+    {
+      "type": "mutagen:diet",
+      "from_stage": "full",
+      "foods": "#minecraft:fishes",
+      "description": "mutagen.trait.cat.fish"
+    },
+    {
+      "type": "mutagen:no_tools",
+      "from_stage": "full"
+    },
+    {
+      "type": "mutagen:no_crafting",
+      "from_stage": "full"
+    },
+    {
+      "type": "mutagen:no_building",
+      "from_stage": "full"
+    },
+    {
+      "type": "mutagen:armor_rejection",
+      "from_stage": "full"
+    }
+  ],
+  "abilities": [
+    {
+      "type": "mutagen:leap",
+      "from_stage": "manifestation",
+      "name": "mutagen.ability.cat.pounce",
+      "cooldown": 140,
+      "cost": {
+        "hunger": 1.5
+      },
+      "power": 1.3,
+      "lift": 0.45
+    },
+    {
+      "type": "mutagen:hex",
+      "from_stage": "mutation",
+      "name": "mutagen.ability.cat.hiss",
+      "cooldown": 320,
+      "cost": {
+        "hunger": 2
+      },
+      "radius": 5,
+      "effects": [
+        "minecraft:weakness",
+        "minecraft:slowness"
+      ],
+      "duration": 100,
+      "particle": "minecraft:angry_villager",
+      "sound": "minecraft:entity.cat.hiss"
+    },
+    {
+      "type": "mutagen:effect_burst",
+      "from_stage": "full",
+      "name": "mutagen.ability.cat.lives",
+      "cooldown": 1800,
+      "cost": {
+        "hunger": 5
+      },
+      "apex": true,
+      "effects": [
+        "minecraft:regeneration",
+        "minecraft:absorption",
+        "minecraft:resistance"
+      ],
+      "duration": 200,
+      "amplifier": 1
+    }
+  ],
+  "vision": {
+    "shader": "mutagen:shaders/post/cat.json",
+    "from_stage": "manifestation"
+  }
+}

@@ -91,12 +91,16 @@ public final class HybridRenderer {
             if (own == null || t < MIN_PHASE) {
                 continue;
             }
-            Poses.place(grown.model(), attach(model, plan, frame, follow, own, t, MutagenConfig.get().bodyMorph), t);
+            boolean anatomical = MutagenConfig.get().bodyMorph;
+            Matrix4f attached = attach(model, plan, frame, follow, own, t, anatomical);
+            // An anatomical attachment is already scaled by its growth.
+            Poses.place(grown.model(), attached, anatomical && attached != own ? 1 : t);
             if (SpiderMorph.supports(strain) && MutagenConfig.get().bodyMorph) {
                 SpiderMorph.unfold(grown.model(), grown, t);
             }
             if (SpiderMorph.supports(strain) && MutagenConfig.get().bodyMorph && grown.part().part().contains("leg")) {
                 SpiderLegRenderer.render(grown.model(), grown, t, gene.progress(), player.tickCount,
+                        SpiderLegRenderer.tint(FullFormRenderer.textureOf(strain.entityType(), player.level())),
                         pose, buffer, light);
                 float handoff = SpiderLegRenderer.handoff(gene.progress());
                 if (handoff > 0) render(player, strain, grown, t, grown.model(), pose, buffer, light);
@@ -121,17 +125,8 @@ public final class HybridRenderer {
         float[] pivot = frame.pivot(follow);
         ModelPart bone = BodyMorph.bone(model, follow);
         if (anatomical) {
-            float scale = Poses.scale(parentGoal);
-            Box.Fit fit = parent.aligned().times(scale).fit(frame.shape(follow));
-            Matrix4f relative = parentGoal.invert(new Matrix4f()).mul(own);
-            Matrix4f attached = new Matrix4f().translate(pivot[0] / 16.0F, pivot[1] / 16.0F, pivot[2] / 16.0F)
-                    .rotate(Poses.rotation(bone))
-                    .translate(fit.offset().x / 16.0F, fit.offset().y / 16.0F, fit.offset().z / 16.0F)
-                    .scale(fit.scale())
-                    .rotate(new Quaternionf(parent.align()).conjugate()).scale(scale).mul(relative);
-            return new Matrix4f().translation(attached.getTranslation(new Vector3f()))
-                    .rotate(Poses.rotation(bone).mul(new Quaternionf(parent.align()).conjugate())
-                            .mul(Poses.rotation(relative))).scale(scale * Poses.scale(relative));
+            return ContinuousMorphRenderer.attachment(parent.aligned(), parent.align(), frame.shape(follow),
+                    new Vector3f(pivot[0], pivot[1], pivot[2]), Poses.rotation(bone), parentGoal, own, t);
         }
         Matrix4f current = new Matrix4f()
                 .translate(pivot[0] / 16.0F, pivot[1] / 16.0F, pivot[2] / 16.0F)
