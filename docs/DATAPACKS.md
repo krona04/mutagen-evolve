@@ -153,6 +153,7 @@ Wherever a field asks for a stage, you can write it three ways:
 | `abilities` | no | `[]` | Active abilities, see below. Order matters |
 | `vision` | no | | Creature vision, see below |
 | `parent` | no | | The species this one is a variety of: `"mutagen:zombie"`, or `{"strain": "mutagen:zombie", "research": 50}`. The gene tree lists the variety under its parent, and the Synthesizer also needs that much research of the parent (default 50%). Since 0.2.2 |
+| `stability` | no | | How the strain treats the body's stability, see below. Since 0.3 |
 
 ### `body`
 
@@ -194,6 +195,47 @@ the legs yourself, like this:
 
 Players only see it if they've turned creature vision on (**N**).
 
+### `stability`
+
+Since 0.3. Every field is optional; without the section the strain gets the default temperament and the generic breakdown.
+
+| Field | Default | What it is |
+|---|---|---|
+| `losses` | `1.0` | Multiplies every stability loss (0.1–5) and makes breakdowns longer. Up to 0.85 the gene tree calls the strain stable, from 1.25 dangerous, in between capricious |
+| `recovery` | `1.0` | Multiplies recovery at rest (0–5) |
+| `home` | | Where the body settles faster: `any`, `water`, `dry`, `airborne`, `ground`, `nether` or `dark` |
+| `breakdown` | `[]` | Status effects during a breakdown: `effect`, `amplifier` (default 0) |
+| `outbursts` | generic | What the creature does during a breakdown, see below |
+| `setback` | `20` | Progress lost when a breakdown runs its course |
+| `trauma` | `true` | Whether a breakdown leaves genetic trauma: two hearts for a game day |
+
+Each outburst has a `type` and a `chance` per second (0–1, default 0.25):
+
+| Type | Uses | What it does |
+|---|---|---|
+| `ability` | | Fires one of the strain's own abilities |
+| `jerk` | `power` | A random jerk of the body |
+| `pulse` | `radius`, `damage` | Strikes everything nearby |
+| `lunge` | `radius`, `power`, `damage` | Leaps at the nearest target |
+| `hunger` | `power` | Burns food |
+| `teleport` | `radius` | Teleports at random |
+| `detonate` | `radius`, `power`, `damage` | Hisses, then blows up without breaking blocks |
+| `bounce` | `power` | Bounces into the air |
+| `aura` | `radius`, `effect`, `seconds` | Applies an effect to everything nearby |
+| `ignite` | `radius`, `seconds` | Sets everything nearby on fire |
+| `shockwave` | `radius`, `power`, `damage` | Throws everything nearby back |
+
+Defaults: `radius` 4, `power` 1, `damage` 2, `seconds` 5. Outbursts never strike allies, tamed pets or players when PvP is off, and never take you below half a heart.
+
+```json
+"stability": {
+  "losses": 1.4,
+  "home": "nether",
+  "breakdown": [{"effect": "minecraft:speed", "amplifier": 1}],
+  "outbursts": [{"type": "detonate", "chance": 0.12, "radius": 4, "damage": 8}, {"type": "jerk", "chance": 0.3}]
+}
+```
+
 ---
 
 ## Traits
@@ -224,6 +266,10 @@ The `mutagen:` prefix on the type is optional.
 | `aquatic_body` | | Fast, buoyant swimming, gills and clear underwater vision |
 | `freeze_immunity` | | Powder snow can't freeze you, and freezing does no damage. Since 0.2.2 |
 | `arrow_effect` | `effect`, `duration`, `amplifier` | Arrows you shoot apply an effect on hit, including arrows from a `volley`. Since 0.2.2 |
+| `effect_potency` | `factor` (1–4, default 1.5) | Helpful effects you receive last this many times longer. Since 0.3 |
+| `still_armor` | `armor` (default 10), `toughness`, `after` (seconds, default 2) | After standing still this long you close up and gain armour until you move. Since 0.3 |
+| `block_body` | `after` (ticks, default 10) | When you stop, you line up with the grid and become solid, and `blink` attaches you to walls and ceilings. Meant for a body one block in size. Since 0.3 |
+| `silent_steps` | | No footstep sounds, and sculk sensors and wardens don't hear your steps. Since 0.3 |
 
 ### Downsides
 
@@ -249,6 +295,7 @@ The `mutagen:` prefix on the type is optional.
 | `no_building` | | Can't place blocks (doors, chests and levers still work) |
 | `inventory_limit` | `hotbar` | Only this many hotbar slots; the rest of the inventory is locked |
 | `hop` | `power` (0.1–1, default 0.42, a normal jump) | Walking turns into hopping; sneaking keeps you on the ground. Since 0.2.2 |
+| `panic_teleport` | `health` (default 6), `range` (default 8), `cooldown` (ticks, default 300) | At this much health or less you teleport away on your own. Since 0.3 |
 
 If a server sets `humanityPenalties` to `false`, these are all switched off: `armor_rejection`, `no_offhand`,
 `no_tools`, `no_crafting`, `no_building`, `inventory_limit`, `no_sleep`, `diet` and `no_eating`.
@@ -287,6 +334,8 @@ If an ability can't fire (wrong place, no target, too hungry), nothing is spent.
 | `blink` | `range`, `effects`, `duration` | Teleports to a safe spot where you're looking |
 | `reveal` | `radius`, `duration` | Makes living things around you glow through walls |
 | `rally` | `kin` (entity tag) and/or `entities`, `radius`, `duration` | Turns nearby mobs on whoever last hurt you. Nothing is spawned |
+| `ram` | `range`, `power`, `damage`, `knockback`, `horn_chance` | A lunge that throws the target back. With `horn_chance` a hit may snap off a horn: it drops as a goat horn, and rams are half as strong for a game day. Since 0.3 |
+| `feign_death` | `radius` (default 16), `duration` (default 160), `effects` (default regeneration) | Mobs hunting you within `radius` lose interest; you turn invisible and slow and get these effects. Since 0.3 |
 
 ---
 

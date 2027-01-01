@@ -46,7 +46,8 @@ public final class Strain {
             Traits.CODEC.listOf().optionalFieldOf("traits", List.of()).forGetter(Strain::traits),
             Abilities.CODEC.listOf().optionalFieldOf("abilities", List.of()).forGetter(Strain::abilities),
             Vision.CODEC.optionalFieldOf("vision").forGetter(Strain::vision),
-            Parent.CODEC.optionalFieldOf("parent").forGetter(Strain::parent)
+            Parent.CODEC.optionalFieldOf("parent").forGetter(Strain::parent),
+            Temperament.CODEC.optionalFieldOf("stability", Temperament.DEFAULT).forGetter(Strain::temperament)
     ).apply(instance, Strain::new));
 
     private final ResourceLocation id;
@@ -60,6 +61,7 @@ public final class Strain {
     private final List<Ability> abilities;
     private final Optional<Vision> vision;
     private final Optional<Parent> parent;
+    private final Temperament temperament;
     /** Precompute the active traits for each stage because they are queried every second. */
     private final List<List<Trait>> byStage;
     /** Precompute each bone's place in the infection order because it is queried every frame. */
@@ -67,8 +69,9 @@ public final class Strain {
 
     public Strain(ResourceLocation id, EntityType<?> entityType, int color, float targetScale, int difficulty,
                   Synthesis synthesis, Body body, List<Trait> traits, List<Ability> abilities,
-                  Optional<Vision> vision, Optional<Parent> parent) {
+                  Optional<Vision> vision, Optional<Parent> parent, Temperament temperament) {
         this.id = id;
+        this.temperament = temperament;
         this.vision = vision;
         this.parent = parent;
         this.entityType = entityType;
@@ -198,6 +201,11 @@ public final class Strain {
      */
     public Optional<Parent> parent() {
         return parent;
+    }
+
+    /** How the strain treats the body's stability (0.3). */
+    public Temperament temperament() {
+        return temperament;
     }
 
     public int spreadIndex(Bone bone) {

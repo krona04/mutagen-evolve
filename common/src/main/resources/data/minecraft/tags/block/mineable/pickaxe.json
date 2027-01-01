@@ -4,6 +4,7 @@
     "mutagen:bio_workbench",
     "mutagen:centrifuge",
     "mutagen:synthesizer",
-    "mutagen:sequencer"
+    "mutagen:sequencer",
+    "mutagen:med_capsule"
   ]
 }

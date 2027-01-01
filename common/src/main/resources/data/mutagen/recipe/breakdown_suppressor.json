@@ -1,0 +1,21 @@
+{
+  "type": "mutagen:bio_workbench",
+  "ingredients": [
+    {
+      "item": "mutagen:carrier_fluid"
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:poppy"
+      },
+      "count": 2
+    },
+    {
+      "item": "minecraft:honeycomb"
+    }
+  ],
+  "result": {
+    "id": "mutagen:breakdown_suppressor",
+    "count": 1
+  }
+}

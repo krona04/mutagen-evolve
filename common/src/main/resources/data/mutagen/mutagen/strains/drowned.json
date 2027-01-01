@@ -138,5 +138,30 @@
   "vision": {
     "shader": "mutagen:shaders/post/drowned.json",
     "from_stage": "manifestation"
+  },
+  "stability": {
+    "losses": 0.95,
+    "home": "water",
+    "breakdown": [
+      {
+        "effect": "minecraft:hunger"
+      }
+    ],
+    "outbursts": [
+      {
+        "type": "lunge",
+        "chance": 0.35,
+        "radius": 8,
+        "damage": 3
+      },
+      {
+        "type": "hunger",
+        "chance": 0.3
+      },
+      {
+        "type": "ability",
+        "chance": 0.2
+      }
+    ]
   }
 }

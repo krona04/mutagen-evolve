@@ -226,7 +226,7 @@ public final class InfectionTextures {
                     if (!wolfCubes[bone].outer(face)) rgbB = mottle(strain.color(), su, sv);
                     boolean clear = wolfCubes[bone].outer(face) && FastColor.ABGR32.alpha(b) < 26;
                     // Ribs let the light through. A merged body hides such places under slabs that grow later.
-                    boolean hole = clear && !ContinuousMorph.merged(strain, humanBone);
+                    boolean hole = clear && ContinuousMorph.opens(strain, humanBone, progress, infection, su, sv);
                     if (clear && !hole) rgbB = mottle(strain.color(), su, sv);
                     int rgb = hole ? PixelMorph.colour(rgbA, -1, infection, su, sv, phase)
                             : PixelMorph.colour(rgbA, rgbB, infection, su, sv, phase);

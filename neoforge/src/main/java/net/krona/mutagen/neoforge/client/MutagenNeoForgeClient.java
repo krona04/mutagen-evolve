@@ -31,6 +31,7 @@ public final class MutagenNeoForgeClient {
             event.register(MutagenBlocks.CENTRIFUGE_MENU.get(), CentrifugeScreen::new);
             event.register(MutagenBlocks.SYNTHESIZER_MENU.get(), SynthesizerScreen::new);
             event.register(MutagenBlocks.SEQUENCER_MENU.get(), SequencerScreen::new);
+            event.register(MutagenBlocks.MED_CAPSULE_MENU.get(), net.krona.mutagen.client.screen.MedCapsuleScreen::new);
             event.register(MutagenBlocks.BIO_WORKBENCH_MENU.get(), BioWorkbenchScreen::new);
         });
     }

@@ -205,6 +205,14 @@ public class GeneTreeScreen extends Screen {
             y = wrap(graphics, Component.translatable("mutagen.gene_tree.variety", parentName(strain)),
                     x, y, textWidth, MUTED);
         }
+        // Temperament (0.3): how the strain treats the body's stability, and where it settles.
+        net.krona.mutagen.strain.Temperament temperament = strain.temperament();
+        Component nature = temperament.home()
+                .<Component>map(home -> Component.translatable("mutagen.gene_tree.temperament.home",
+                        temperament.kind().displayName(), Component.translatable(
+                                "mutagen.stability.home." + home.name().toLowerCase(java.util.Locale.ROOT))))
+                .orElseGet(() -> Component.translatable("mutagen.gene_tree.temperament", temperament.kind().displayName()));
+        y = wrap(graphics, nature, x, y, textWidth, MUTED);
         y = wrap(graphics, Component.translatable("mutagen.gene_tree.research", String.format("%.1f", research)),
                 x, y + 2, textWidth, TEXT);
         ResearchBar.draw(graphics, x, y + 1, textWidth, 5, research, ResearchBar.color(strain.color(), research));

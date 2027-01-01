@@ -102,7 +102,8 @@
     {
       "type": "mutagen:diet",
       "from_stage": "domination",
-      "foods": "#mutagen:sweet_foods"
+      "foods": "#mutagen:sweet_foods",
+      "description": "mutagen.trait.bee.nectar"
     },
     {
       "type": "mutagen:no_offhand",
@@ -178,5 +179,37 @@
   "vision": {
     "shader": "mutagen:shaders/post/bee.json",
     "from_stage": "manifestation"
+  },
+  "stability": {
+    "losses": 1.1,
+    "breakdown": [
+      {
+        "effect": "minecraft:poison"
+      },
+      {
+        "effect": "minecraft:speed",
+        "amplifier": 1
+      }
+    ],
+    "outbursts": [
+      {
+        "type": "lunge",
+        "chance": 0.4,
+        "radius": 6,
+        "power": 1.2,
+        "damage": 2
+      },
+      {
+        "type": "aura",
+        "chance": 0.2,
+        "radius": 2.5,
+        "effect": "minecraft:poison",
+        "seconds": 5
+      },
+      {
+        "type": "jerk",
+        "chance": 0.3
+      }
+    ]
   }
 }

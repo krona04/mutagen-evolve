@@ -65,6 +65,13 @@ public final class MutagenNetwork {
                     }
                 }));
 
+        NetworkManager.registerReceiver(NetworkManager.Side.C2S, SettlePayload.TYPE, SettlePayload.STREAM_CODEC,
+                (payload, context) -> context.queue(() -> {
+                    if (context.getPlayer() instanceof ServerPlayer player) {
+                        net.krona.mutagen.mutation.BlockBody.request(player, payload.settle());
+                    }
+                }));
+
         NetworkManager.registerReceiver(NetworkManager.Side.C2S, UseAbilityPayload.TYPE,
                 UseAbilityPayload.STREAM_CODEC,
                 (payload, context) -> context.queue(() -> {
@@ -74,15 +81,32 @@ public final class MutagenNetwork {
                 }));
     }
 
+    /** Tell the owner and everyone who sees them where a block body has settled, or that it let go. */
+    public static void syncAnchor(ServerPlayer player) {
+        Packet<?> packet = NetworkManager.toPacket(NetworkManager.Side.S2C, AnchorPayload.of(player),
+                player.level().registryAccess());
+        player.connection.send(packet);
+        player.serverLevel().getChunkSource().broadcast(player, packet);
+    }
+
+    /** Client only: ask the server to settle here, or say that the body has let go. */
+    public static void requestSettle(boolean settle) {
+        NetworkManager.sendToServer(new SettlePayload(settle));
+    }
+
     private static void registerServerTypes() {
+        NetworkManager.registerS2CPayloadType(AnchorPayload.TYPE, AnchorPayload.STREAM_CODEC);
         NetworkManager.registerS2CPayloadType(SyncPayload.TYPE, SyncPayload.STREAM_CODEC);
         NetworkManager.registerS2CPayloadType(StagePayload.TYPE, StagePayload.STREAM_CODEC);
         NetworkManager.registerS2CPayloadType(StrainsPayload.TYPE, StrainsPayload.STREAM_CODEC);
         NetworkManager.registerS2CPayloadType(KnowledgePayload.TYPE, KnowledgePayload.STREAM_CODEC);
         NetworkManager.registerS2CPayloadType(AbilityUsedPayload.TYPE, AbilityUsedPayload.STREAM_CODEC);
+        NetworkManager.registerS2CPayloadType(StabilityPayload.TYPE, StabilityPayload.STREAM_CODEC);
     }
 
     private static void registerClientReceivers() {
+        NetworkManager.registerReceiver(NetworkManager.Side.S2C, AnchorPayload.TYPE, AnchorPayload.STREAM_CODEC,
+                net.krona.mutagen.client.MutagenClientHooks::handleAnchor);
         NetworkManager.registerReceiver(NetworkManager.Side.S2C, SyncPayload.TYPE, SyncPayload.STREAM_CODEC,
                 net.krona.mutagen.client.MutagenClientHooks::handleSync);
         NetworkManager.registerReceiver(NetworkManager.Side.S2C, StagePayload.TYPE, StagePayload.STREAM_CODEC,
@@ -91,6 +115,8 @@ public final class MutagenNetwork {
                 net.krona.mutagen.client.MutagenClientHooks::handleStrains);
         NetworkManager.registerReceiver(NetworkManager.Side.S2C, KnowledgePayload.TYPE, KnowledgePayload.STREAM_CODEC,
                 net.krona.mutagen.client.MutagenClientHooks::handleKnowledge);
+        NetworkManager.registerReceiver(NetworkManager.Side.S2C, StabilityPayload.TYPE, StabilityPayload.STREAM_CODEC,
+                net.krona.mutagen.client.MutagenClientHooks::handleStability);
         NetworkManager.registerReceiver(NetworkManager.Side.S2C, AbilityUsedPayload.TYPE,
                 AbilityUsedPayload.STREAM_CODEC,
                 net.krona.mutagen.client.MutagenClientHooks::handleAbilityUsed);
@@ -138,6 +164,9 @@ public final class MutagenNetwork {
     /** Give a newly tracking player the current appearance immediately. */
     public static void sendTo(ServerPlayer watcher, ServerPlayer target) {
         NetworkManager.sendToPlayer(watcher, new SyncPayload(target.getId(), MutagenPlayer.of(target).snapshot()));
+        if (MutagenPlayer.of(target).anchor() != null) {
+            NetworkManager.sendToPlayer(watcher, AnchorPayload.of(target));
+        }
     }
 
     public static void forget(ServerPlayer player) {
@@ -197,6 +226,51 @@ public final class MutagenNetwork {
     }
 
     // --- Payloads ---
+
+    /** Where a block body holds on. {@code side} is a direction index, or -1 when it has let go. */
+    public record AnchorPayload(int entityId, double x, double y, double z, int side) implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<AnchorPayload> TYPE =
+                new CustomPacketPayload.Type<>(Mutagen.id("anchor"));
+
+        public static final StreamCodec<RegistryFriendlyByteBuf, AnchorPayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, AnchorPayload::entityId,
+                ByteBufCodecs.DOUBLE, AnchorPayload::x,
+                ByteBufCodecs.DOUBLE, AnchorPayload::y,
+                ByteBufCodecs.DOUBLE, AnchorPayload::z,
+                ByteBufCodecs.VAR_INT, AnchorPayload::side,
+                AnchorPayload::new);
+
+        static AnchorPayload of(ServerPlayer player) {
+            var anchor = MutagenPlayer.of(player).anchor();
+            return anchor == null ? new AnchorPayload(player.getId(), 0.0D, 0.0D, 0.0D, -1)
+                    : new AnchorPayload(player.getId(), anchor.x(), anchor.y(), anchor.z(), anchor.side().get3DDataValue());
+        }
+
+        @org.jetbrains.annotations.Nullable
+        public net.krona.mutagen.mutation.BlockBody.Anchor anchor() {
+            return side < 0 ? null : new net.krona.mutagen.mutation.BlockBody.Anchor(x, y, z,
+                    net.minecraft.core.Direction.from3DDataValue(side));
+        }
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** The owner of a block body stopped and wants to settle, or has let go. */
+    public record SettlePayload(boolean settle) implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<SettlePayload> TYPE =
+                new CustomPacketPayload.Type<>(Mutagen.id("settle"));
+
+        public static final StreamCodec<RegistryFriendlyByteBuf, SettlePayload> STREAM_CODEC =
+                StreamCodec.composite(ByteBufCodecs.BOOL, SettlePayload::settle, SettlePayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
 
     /** Mutation state for one player. */
     public record SyncPayload(int entityId, List<MutagenData.Gene> genes) implements CustomPacketPayload {
@@ -281,6 +355,39 @@ public final class MutagenNetwork {
     }
 
     /** Cooldown for one ability using the world's game time. */
+    /**
+     * The owner's stability state (0.3). Timers travel as remaining ticks so the client needs no clock of
+     * its own; an empty flare strain means no flare.
+     */
+    public record StabilityPayload(float stability, int breakdown, int trauma, String flareStrain, int flareTrait,
+                                   int flareTicks) implements CustomPacketPayload {
+        public static final CustomPacketPayload.Type<StabilityPayload> TYPE =
+                new CustomPacketPayload.Type<>(Mutagen.id("stability"));
+
+        public static final StreamCodec<RegistryFriendlyByteBuf, StabilityPayload> STREAM_CODEC =
+                StreamCodec.composite(
+                        ByteBufCodecs.FLOAT, StabilityPayload::stability,
+                        ByteBufCodecs.VAR_INT, StabilityPayload::breakdown,
+                        ByteBufCodecs.VAR_INT, StabilityPayload::trauma,
+                        ByteBufCodecs.STRING_UTF8, StabilityPayload::flareStrain,
+                        ByteBufCodecs.VAR_INT, StabilityPayload::flareTrait,
+                        ByteBufCodecs.VAR_INT, StabilityPayload::flareTicks,
+                        StabilityPayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public static void sendStability(ServerPlayer player, MutagenData data, long gameTime) {
+        MutagenData.Flare flare = data.flare();
+        NetworkManager.sendToPlayer(player, new StabilityPayload(data.stability(), data.breakdown(),
+                (int) Math.max(0L, Math.min(Integer.MAX_VALUE, data.traumaUntil() - gameTime)),
+                flare == null ? "" : flare.strain().toString(), flare == null ? 0 : flare.trait(),
+                flare == null ? 0 : (int) Math.max(0L, flare.until() - gameTime)));
+    }
+
     public record AbilityUsedPayload(ResourceLocation strain, int index, long ready, int duration)
             implements CustomPacketPayload {
         public static final CustomPacketPayload.Type<AbilityUsedPayload> TYPE =

@@ -175,5 +175,28 @@
   "vision": {
     "shader": "mutagen:shaders/post/phantom.json",
     "from_stage": "manifestation"
+  },
+  "stability": {
+    "losses": 1.2,
+    "home": "airborne",
+    "breakdown": [
+      {
+        "effect": "minecraft:levitation"
+      }
+    ],
+    "outbursts": [
+      {
+        "type": "bounce",
+        "chance": 0.3,
+        "power": 1.2
+      },
+      {
+        "type": "lunge",
+        "chance": 0.3,
+        "radius": 10,
+        "power": 1.3,
+        "damage": 3
+      }
+    ]
   }
 }

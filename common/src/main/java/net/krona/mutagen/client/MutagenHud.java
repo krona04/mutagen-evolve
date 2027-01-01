@@ -11,6 +11,7 @@ import net.krona.mutagen.strain.Strains;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.krona.mutagen.stability.Stability;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FastColor;
@@ -70,7 +71,10 @@ public final class MutagenHud {
         Font font = minecraft.font;
         List<ClientAbilities.Slot> slots = ClientAbilities.slots();
         boolean debug = minecraft.getDebugOverlay().showDebugScreen();
-        int height = PADDING * 2 + ROW + BAR_HEIGHT + 3 + slots.size() * ROW + (debug ? ROW : 0);
+        List<Component> body = stabilityLines();
+        boolean shaken = ClientStability.stability() < Stability.MAX || !body.isEmpty();
+        int height = PADDING * 2 + ROW + BAR_HEIGHT + 3 + (shaken ? 3 + 2 : 0) + body.size() * ROW
+                + slots.size() * ROW + (debug ? ROW : 0);
 
         String corner = corner(minecraft, debug);
         boolean right = corner.endsWith("right");
@@ -121,13 +125,54 @@ public final class MutagenHud {
         graphics.drawString(font, percent, left + inner - percentWidth, row - 1, MUTED, false);
         row += BAR_HEIGHT + 3;
 
+        // Stability (0.3): a thin bar in the condition's color, hidden while the body is perfectly calm.
+        if (shaken) {
+            int stableWidth = Mth.ceil(barWidth * ClientStability.stability() / Stability.MAX);
+            graphics.fill(left, row, left + barWidth, row + 3, 0xFF2A2A2A);
+            graphics.fill(left, row, left + stableWidth, row + 3, 0xFF000000 | conditionColor(ClientStability.condition()));
+            row += 3 + 2;
+            for (Component line : body) {
+                graphics.drawString(font, font.plainSubstrByWidth(line.getString(), inner), left, row,
+                        0xFF000000 | (line.getStyle().getColor() == null ? 0xBBBBBB : line.getStyle().getColor().getValue()), false);
+                row += ROW;
+            }
+        }
+
         renderAbilities(graphics, font, minecraft, gene, slots, left, row, inner, strain.color());
         row += slots.size() * ROW;
 
         if (debug) {
-            graphics.drawString(font, String.format(Locale.ROOT, "%.1f%% +%.1f · human %.0f%%",
-                    gene.progress(), gene.pending(), data.humanity()), left, row + 1, MUTED, false);
+            graphics.drawString(font, String.format(Locale.ROOT, "%.1f%% +%.1f · human %.0f%% · stab %.0f",
+                    gene.progress(), gene.pending(), data.humanity(), ClientStability.stability()), left, row + 1, MUTED, false);
         }
+    }
+
+    /** Condition, flare and trauma lines under the stability bar. */
+    private static List<Component> stabilityLines() {
+        List<Component> lines = new java.util.ArrayList<>();
+        Stability.Condition condition = ClientStability.condition();
+        if (condition != Stability.Condition.NORMAL) {
+            lines.add(Component.translatable(condition.key()).withStyle(style -> style.withColor(conditionColor(condition))));
+        }
+        net.krona.mutagen.strain.Trait flare = ClientStability.flare();
+        if (flare != null) {
+            lines.add(Component.translatable("mutagen.hud.flare", flare.description(), ClientStability.flareSeconds())
+                    .withStyle(net.minecraft.ChatFormatting.GOLD));
+        }
+        if (ClientStability.traumatized()) {
+            lines.add(Component.translatable("mutagen.hud.trauma").withStyle(net.minecraft.ChatFormatting.RED));
+        }
+        return lines;
+    }
+
+    private static int conditionColor(Stability.Condition condition) {
+        return switch (condition) {
+            case NORMAL -> 0x6FCF6F;
+            case TREMOR -> 0xD8D05A;
+            case FLARES -> 0xE89A3C;
+            case CRITICAL -> 0xE0503C;
+            case BREAKDOWN -> 0xA01818;
+        };
     }
 
     /**

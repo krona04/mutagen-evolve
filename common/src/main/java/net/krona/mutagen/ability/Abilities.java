@@ -75,6 +75,8 @@ public final class Abilities {
     public static final AbilityType<Fireball> FIREBALL = AbilityType.register("fireball", Fireball.CODEC);
     public static final AbilityType<Vortex> VORTEX = AbilityType.register("vortex", Vortex.CODEC);
     public static final AbilityType<Lunge> LUNGE = AbilityType.register("lunge", Lunge.CODEC);
+    public static final AbilityType<Ram> RAM = AbilityType.register("ram", Ram.CODEC);
+    public static final AbilityType<FeignDeath> FEIGN_DEATH = AbilityType.register("feign_death", FeignDeath.CODEC);
 
     /** The {@code "type"} field determines how to read the remaining ability fields. */
     private static final MapCodec<Ability> RAW = AbilityType.CODEC.dispatchMap("type", Ability::type, AbilityType::codec);
@@ -503,6 +505,17 @@ public final class Abilities {
             BlockHitResult hit = level.clip(new ClipContext(eye, eye.add(look.scale(range)),
                     ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
 
+            Vec3 origin = player.position();
+            // A block body attaches to the surface it is aimed at, walls and ceilings included (0.3).
+            if (hit.getType() == HitResult.Type.BLOCK) {
+                BlockPos cell = hit.getBlockPos().relative(hit.getDirection());
+                if (!cell.equals(player.blockPosition()) && net.krona.mutagen.mutation.BlockBody.attach(player, cell,
+                        hit.getDirection().getOpposite())) {
+                    effects(player, level, origin, player.position());
+                    return true;
+                }
+            }
+
             Vec3 aim;
             if (hit.getType() == HitResult.Type.MISS) {
                 aim = eye.add(look.scale(range));
@@ -520,12 +533,16 @@ public final class Abilities {
                 return false;
             }
 
-            Vec3 from = player.position();
+            player.teleportTo(destination.x, destination.y, destination.z);
+            effects(player, level, origin, destination);
+            return true;
+        }
+
+        private void effects(ServerPlayer player, ServerLevel level, Vec3 from, Vec3 destination) {
             level.sendParticles(ParticleTypes.PORTAL, from.x, from.y + 1.0D, from.z, 32, 0.3D, 0.8D, 0.3D, 0.2D);
             level.playSound(null, from.x, from.y, from.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS,
                     1.0F, 1.0F);
 
-            player.teleportTo(destination.x, destination.y, destination.z);
             player.resetFallDistance();
             for (Holder<MobEffect> effect : effects) {
                 player.addEffect(new MobEffectInstance(effect, duration, 0, false, true, true));
@@ -535,7 +552,6 @@ public final class Abilities {
                     32, 0.3D, 0.8D, 0.3D, 0.05D);
             level.playSound(null, destination.x, destination.y, destination.z, SoundEvents.ENDERMAN_TELEPORT,
                     SoundSource.PLAYERS, 1.0F, 1.2F);
-            return true;
         }
 
         /** Find the closest position that fits the player at, above, or slightly below the target point. */
@@ -778,6 +794,133 @@ public final class Abilities {
             }
             player.level().playSound(null, player.blockPosition(), SoundEvents.WOLF_GROWL, SoundSource.PLAYERS,
                     1.0F, 1.0F);
+            return true;
+        }
+    }
+
+    /**
+     * Charge the target you look at and throw it back on contact. Each ram may snap off a horn
+     * ({@code horn_chance}): it drops as a goat horn, and until it grows back a game day later the ram is
+     * weaker. Since 0.3.
+     */
+    public record Ram(Stage minStage, String nameKey, int cooldown, Ability.Cost cost, boolean apex,
+                      double range, double power, float damage, double knockback, float hornChance) implements Ability {
+        static final MapCodec<Ram> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                stage(Ram::minStage),
+                nameField(Ram::nameKey),
+                cooldownField(Ram::cooldown),
+                costField(Ram::cost),
+                apexField(Ram::apex),
+                Codec.doubleRange(2.0D, 32.0D).optionalFieldOf("range", 8.0D).forGetter(Ram::range),
+                Codec.doubleRange(0.2D, 4.0D).optionalFieldOf("power", 1.3D).forGetter(Ram::power),
+                Codec.floatRange(0.0F, 40.0F).optionalFieldOf("damage", 4.0F).forGetter(Ram::damage),
+                Codec.doubleRange(0.0D, 6.0D).optionalFieldOf("knockback", 2.0D).forGetter(Ram::knockback),
+                Codec.floatRange(0.0F, 1.0F).optionalFieldOf("horn_chance", 0.0F).forGetter(Ram::hornChance)
+        ).apply(instance, Ram::new));
+
+        /** Broken horns weaken the ram until they grow back. */
+        public static final float HORNLESS = 0.5F;
+        public static final int REGROW = 24000;
+
+        @Override
+        public AbilityType<?> type() {
+            return RAM;
+        }
+
+        @Override
+        public Component name() {
+            return Component.translatable(nameKey);
+        }
+
+        @Override
+        public boolean activate(ServerPlayer player, Stage stage) {
+            LivingEntity target = lookTarget(player, range);
+            if (target == null) {
+                player.displayClientMessage(Component.translatable("mutagen.ability.no_target"), true);
+                return false;
+            }
+            net.krona.mutagen.data.MutagenData data = net.krona.mutagen.data.MutagenPlayer.of(player);
+            long now = player.level().getGameTime();
+            boolean hornless = data.hornsBack() > now;
+            float strength = hornless ? HORNLESS : 1.0F;
+            Vec3 toward = target.position().subtract(player.position());
+            Vec3 flat = new Vec3(toward.x, 0.0D, toward.z);
+            Vec3 push = flat.lengthSqr() > 1.0E-4D ? flat.normalize().scale(power) : Vec3.ZERO;
+            player.setDeltaMovement(push.x, 0.2D, push.z);
+            player.hurtMarked = true;
+            player.resetFallDistance();
+            LungeAttack.start(player, target, damage * strength, knockback * strength);
+            player.level().playSound(null, player.blockPosition(), SoundEvents.GOAT_RAM_IMPACT, SoundSource.PLAYERS,
+                    1.0F, 1.0F);
+            if (!hornless && player.getRandom().nextFloat() < hornChance) {
+                data.setHornsBack(now + REGROW);
+                data.markDirty();
+                ItemStack horn = player.level().registryAccess().registryOrThrow(Registries.INSTRUMENT)
+                        .getRandomElementOf(net.minecraft.tags.InstrumentTags.REGULAR_GOAT_HORNS, player.getRandom())
+                        .map(instrument -> net.minecraft.world.item.InstrumentItem.create(Items.GOAT_HORN, instrument))
+                        .orElseGet(() -> new ItemStack(Items.GOAT_HORN));
+                player.drop(horn, false);
+                player.level().playSound(null, player.blockPosition(), SoundEvents.GOAT_HORN_BREAK, SoundSource.PLAYERS,
+                        1.0F, 1.0F);
+                player.displayClientMessage(Component.translatable("mutagen.ability.horn_broken"), true);
+            }
+            return true;
+        }
+    }
+
+    /**
+     * Play dead: mobs around that were hunting you lose interest, and the body lies low under
+     * {@code effects}, slowness and invisibility. Since 0.3.
+     */
+    public record FeignDeath(Stage minStage, String nameKey, int cooldown, Ability.Cost cost, boolean apex,
+                             double radius, int duration, List<Holder<MobEffect>> effects) implements Ability {
+        static final MapCodec<FeignDeath> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                stage(FeignDeath::minStage),
+                nameField(FeignDeath::nameKey),
+                cooldownField(FeignDeath::cooldown),
+                costField(FeignDeath::cost),
+                apexField(FeignDeath::apex),
+                Codec.doubleRange(2.0D, 48.0D).optionalFieldOf("radius", 16.0D).forGetter(FeignDeath::radius),
+                Codec.intRange(20, 1200).optionalFieldOf("duration", 160).forGetter(FeignDeath::duration),
+                BuiltInRegistries.MOB_EFFECT.holderByNameCodec().listOf()
+                        .optionalFieldOf("effects", List.of(MobEffects.REGENERATION)).forGetter(FeignDeath::effects)
+        ).apply(instance, FeignDeath::new));
+
+        @Override
+        public AbilityType<?> type() {
+            return FEIGN_DEATH;
+        }
+
+        @Override
+        public Component name() {
+            return Component.translatable(nameKey);
+        }
+
+        @Override
+        public boolean activate(ServerPlayer player, Stage stage) {
+            int fooled = 0;
+            for (Mob mob : player.serverLevel().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(radius))) {
+                boolean hunting = mob.getTarget() == player || mob.getBrain().getMemory(MemoryModuleType.ATTACK_TARGET)
+                        .filter(target -> target == player).isPresent();
+                if (!hunting) {
+                    continue;
+                }
+                mob.setTarget(null);
+                if (mob.getBrain().hasMemoryValue(MemoryModuleType.ATTACK_TARGET)) {
+                    mob.getBrain().eraseMemory(MemoryModuleType.ATTACK_TARGET);
+                }
+                if (mob instanceof NeutralMob neutral) {
+                    neutral.stopBeingAngry();
+                }
+                fooled++;
+            }
+            for (Holder<MobEffect> effect : effects) {
+                player.addEffect(new MobEffectInstance(effect, duration, 1));
+            }
+            player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, duration, 0, false, false, true));
+            player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, duration, 3, false, false, true));
+            player.level().playSound(null, player.blockPosition(), SoundEvents.AXOLOTL_DEATH, SoundSource.PLAYERS, 1.0F, 1.0F);
+            player.displayClientMessage(Component.translatable("mutagen.ability.feigned", fooled), true);
             return true;
         }
     }

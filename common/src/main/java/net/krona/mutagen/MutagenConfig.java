@@ -32,6 +32,10 @@ public final class MutagenConfig {
     public float transformationSpeed = 1.0F;
     /** Progress added by a single dose of 100% pure serum. */
     public float doseStrength = 20.0F;
+    /** Stability scale, flares and breakdowns (0.3). */
+    public boolean stability = true;
+    /** Multiplier for every stability loss. */
+    public float stabilityLoss = 1.0F;
     /** Humanity penalties, including restrictions on wearing armor. */
     public boolean humanityPenalties = true;
     /** Whether undead strains burn in sunlight. */
@@ -60,7 +64,7 @@ public final class MutagenConfig {
     public boolean pehkuiIntegration = true;
     /** Creature vision from stage IV. Press N in-game to toggle it. */
     public boolean mobVision = false;
-    /** Check Modrinth once per launch and announce available updates in chat. */
+    /** Check CurseForge once per launch and announce available updates in chat. */
     public boolean checkForUpdates = true;
     /** Welcome message on the first visit and a Ko-fi line on later visits. */
     public boolean showSupportMessage = true;
@@ -132,6 +136,10 @@ public final class MutagenConfig {
                     "Multiplier for how fast serum is absorbed and how fast the mutation decays without doses. 2.0 makes transformations twice as fast."),
             number("doseStrength", GAMEPLAY, 0.5, 100, 0.5,
                     "Absorption reserve added by one injection of 100% pure serum, in percent of a full transformation. Less pure serum adds proportionally less."),
+            toggle("stability", GAMEPLAY,
+                    "Stability scale: doses on top of an unabsorbed reserve, dirty serum, antimutagen and death in form wear the body down. Low stability brings tremor, flares and finally a breakdown. false keeps the body always stable."),
+            number("stabilityLoss", GAMEPLAY, 0, 5, 0.05,
+                    "Multiplier for every stability loss. 0.5 halves them, 0 turns losses off while keeping the scale. Strains multiply it further by their temperament."),
             toggle("humanityPenalties", GAMEPLAY,
                     "Humanity penalties of advanced stages: armor, tools and crafting become unavailable as the body changes. false keeps the creature's abilities without these restrictions."),
             toggle("sunlightBurn", GAMEPLAY,
@@ -162,7 +170,7 @@ public final class MutagenConfig {
                     List.of("top_left", "top_right", "bottom_right", "bottom_left"), false,
                     "Screen corner for the mutation indicator. Chat covers the bottom-left corner."),
             toggle("checkForUpdates", INTERFACE,
-                    "Check Modrinth once per launch for a newer Mutagen version and mention it in chat."),
+                    "Check CurseForge once per launch for a newer Mutagen version and mention it in chat."),
             toggle("showSupportMessage", INTERFACE,
                     "Show a welcome message the first time you join a world, and a short line about supporting the mod on Ko-fi on later visits."));
 

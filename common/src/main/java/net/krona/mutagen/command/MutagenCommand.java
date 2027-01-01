@@ -83,6 +83,18 @@ public final class MutagenCommand {
 
         root.then(Commands.literal("clear").executes(MutagenCommand::clear));
 
+        // Set body stability; 0 starts a breakdown if the player carries a strain (0.3).
+        root.then(Commands.literal("stability")
+                .then(Commands.argument("value", FloatArgumentType.floatArg(0.0F, 100.0F))
+                        .executes(context -> {
+                            ServerPlayer player = context.getSource().getPlayerOrException();
+                            float value = FloatArgumentType.getFloat(context, "value");
+                            net.krona.mutagen.stability.StabilityLogic.command(player, value);
+                            context.getSource().sendSuccess(() -> Component.translatable(
+                                    "mutagen.command.stability", String.format("%.0f", value)), false);
+                            return 1;
+                        })));
+
         root.then(Commands.literal("abilities").executes(MutagenCommand::abilities));
         root.then(Commands.literal("use")
                 .then(Commands.argument("index", IntegerArgumentType.integer(0, 15))
@@ -240,6 +252,8 @@ public final class MutagenCommand {
         ServerPlayer player = context.getSource().getPlayerOrException();
         MutagenData data = MutagenPlayer.of(player);
         data.clear();
+        net.krona.mutagen.stability.StabilityLogic.command(player, net.krona.mutagen.stability.Stability.MAX);
+        data.setTraumaUntil(0L);
         Mutation.clearAttributes(player);
         MutagenNetwork.syncPlayer(player);
         context.getSource().sendSuccess(() -> Component.translatable("mutagen.command.clear.done"), false);

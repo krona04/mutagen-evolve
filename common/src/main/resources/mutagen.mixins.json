@@ -10,6 +10,7 @@
     "client.PhantomModelMixin",
     "client.CreatureFluidAccessor",
     "client.CreatureSwimAccessor",
+    "client.EntityModelSetAccessor",
     "client.GuardianMotionAccessor",
     "client.GameRendererInvoker",
     "client.ItemInHandLayerMixin",
@@ -18,6 +19,7 @@
     "client.PlayerModelMixin",
     "client.PlayerRendererMixin",
     "client.PostChainAccessor",
+    "client.ShulkerAccessor",
     "client.WalkAnimationStateAccessor"
   ],
   "mixins": [
@@ -26,6 +28,7 @@
     "InventoryMenuAccessor",
     "InventoryMixin",
     "LivingEntityMixin",
+    "MobAmbientInvoker",
     "MobMixin",
     "PiglinAiMixin",
     "PlayerMixin",

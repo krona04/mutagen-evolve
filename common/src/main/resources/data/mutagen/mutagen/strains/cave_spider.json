@@ -212,5 +212,34 @@
   "vision": {
     "shader": "minecraft:shaders/post/spider.json",
     "from_stage": "manifestation"
+  },
+  "stability": {
+    "losses": 1.2,
+    "home": "dark",
+    "breakdown": [
+      {
+        "effect": "minecraft:poison"
+      },
+      {
+        "effect": "minecraft:speed",
+        "amplifier": 1
+      }
+    ],
+    "outbursts": [
+      {
+        "type": "lunge",
+        "chance": 0.4,
+        "radius": 6,
+        "power": 1.1,
+        "damage": 2
+      },
+      {
+        "type": "aura",
+        "chance": 0.25,
+        "radius": 3,
+        "effect": "minecraft:poison",
+        "seconds": 6
+      }
+    ]
   }
 }

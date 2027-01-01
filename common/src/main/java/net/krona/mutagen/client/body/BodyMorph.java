@@ -109,16 +109,7 @@ public final class BodyMorph {
         if (config.bodyMorph || config.hybridRender) {
             // The creature in its current animated pose. Bones approach it and grown parts attach to it.
             plan.animate(player, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
-            for (Strain.Bone bone : Strain.Bone.values()) {
-                MorphPlan.Target target = config.bodyMorph && config.hybridRender && !firstPerson && ContinuousMorph.supports(strain)
-                        ? ContinuousMorph.target(strain, plan, bone) : plan.target(bone);
-                if (target != null) {
-                    FRAME.goal[bone.ordinal()] = plan.pose(target);
-                }
-            }
-            for (MorphPlan.Target grown : plan.grown()) {
-                FRAME.grown.add(plan.pose(grown));
-            }
+            goals(strain, plan, config);
         }
 
         if (firstPerson && config.bodyMorph && config.hybridRender && ContinuousMorph.supports(strain)
@@ -128,12 +119,43 @@ public final class BodyMorph {
             return;
         }
 
+        deform(model, strain, plan, config, gene.progress(), time(player));
+        BodyMotion.apply(model, player, gene);
+        copyOverlays(model);
         if (config.bodyMorph) {
-            posture(model, strain, gene.progress());
-            if (!firstPerson && !JointMorph.supports(strain) && !CompactMorph.supports(strain)) MorphSequence.prepare(model, strain, gene.progress());
+            shed(model, strain, gene.progress());
+            if (ContinuousMorph.supports(strain) && config.hybridRender && !firstPerson) {
+                for (Strain.Bone bone : Strain.Bone.values()) {
+                    bone(model, bone).visible = false;
+                    overlay(model, bone).visible = false;
+                }
+            }
+        }
+    }
+
+    /** Read the creature's current pose as the goal of every bone and grown part. */
+    private static void goals(Strain strain, MorphPlan plan, MutagenConfig config) {
+        for (Strain.Bone bone : Strain.Bone.values()) {
+            MorphPlan.Target target = config.bodyMorph && config.hybridRender && !firstPerson && ContinuousMorph.supports(strain)
+                    ? ContinuousMorph.target(strain, plan, bone) : plan.target(bone);
+            if (target != null) {
+                FRAME.goal[bone.ordinal()] = plan.pose(target);
+            }
+        }
+        for (MorphPlan.Target grown : plan.grown()) {
+            FRAME.grown.add(plan.pose(grown));
+        }
+    }
+
+    /** Move and reshape the bones toward {@link #goals}. Needs no player, so the geometry checks can run it. */
+    private static void deform(PlayerModel<?> model, Strain strain, MorphPlan plan, MutagenConfig config,
+                               float progress, float time) {
+        if (config.bodyMorph) {
+            posture(model, strain, progress);
+            if (!firstPerson && !JointMorph.supports(strain) && !CompactMorph.supports(strain)) MorphSequence.prepare(model, strain, progress);
             CompactMorph.Frame compact = !firstPerson && config.hybridRender && CompactMorph.supports(strain)
-                    ? new CompactMorph.Frame(model, strain.profile(), gene.progress()) : null;
-            JointMorph.Frame jointed = jointed(model, strain, plan, gene.progress());
+                    ? new CompactMorph.Frame(model, strain.profile(), progress) : null;
+            JointMorph.Frame jointed = jointed(model, strain, plan, progress);
 
             Vector3f core = null;
             // Original torso used to locate the human shoulders, neck, and hips.
@@ -141,13 +163,13 @@ public final class BodyMorph {
             Quaternionf torsoRotation = Poses.rotation(model.body);
             Torso torso = null;
             for (Strain.Bone bone : ORDER) {
-                float t = Infection.bonePhase(strain, bone, gene.progress());
-                float g = MorphSequence.phase(strain, bone, gene.progress());
+                float t = Infection.bonePhase(strain, bone, progress);
+                float g = MorphSequence.phase(strain, bone, progress);
                 if (MorphSequence.supports(strain)) t = g;
                 ModelPart part = bone(model, bone);
                 if (plan.absorbed(bone) && !(config.hybridRender && !firstPerson && ContinuousMorph.supports(strain))) {
                     if (BeeMorph.supports(strain) && !firstPerson && torso != null) {
-                        BeeMorph.fold(part, bone, gene.progress(), torso.humanPivot(), torso.humanRotation(),
+                        BeeMorph.fold(part, bone, progress, torso.humanPivot(), torso.humanRotation(),
                                 torso.pivot(), torso.rotation(), FRAME.shape(Strain.Bone.BODY));
                     } else {
                         absorb(part, g, torso);
@@ -163,28 +185,28 @@ public final class BodyMorph {
                         if (jointed != null) {
                             staged = jointed.reshape(bone, part, end(strain, target, goal));
                         } else if (compact != null) {
-                            MorphCuboid.Core piece = MorphCuboid.core(target.model());
-                            MorphCuboid.Core bodyPiece = MorphCuboid.core(ContinuousMorph.target(strain, plan, Strain.Bone.BODY).model());
+                            MorphCuboid.Core piece = ContinuousMorph.core(strain, plan, bone);
+                            MorphCuboid.Core bodyPiece = ContinuousMorph.core(strain, plan, Strain.Bone.BODY);
                             staged = compact.reshape(bone, part, piece, goal, ContinuousMorph.surface(strain, bone, piece).box(),
                                     bodyPiece, FRAME.goal(Strain.Bone.BODY));
                         } else {
-                            staged = ContinuousMorph.reshape(strain, bone, part, MorphCuboid.core(target.model()), goal, gene.progress());
+                            staged = ContinuousMorph.reshape(strain, bone, part, ContinuousMorph.core(strain, plan, bone), goal, progress);
                         }
                         Vector3f pivot = staged.pivot();
                         FRAME.put(bone, staged.material(), pivot.x, pivot.y, pivot.z, staged.shape(),
                                 (bone == Strain.Bone.RIGHT_ARM || bone == Strain.Bone.LEFT_ARM)
-                                        && Infection.overall(gene.progress()) >= 0.60F);
+                                        && Infection.overall(progress) >= 0.60F);
                     } else if (BeeMorph.supports(strain) && !firstPerson && bone == Strain.Bone.BODY) {
-                        BeeMorph.Pose staged = BeeMorph.reshape(part, target, goal, gene.progress());
+                        BeeMorph.Pose staged = BeeMorph.reshape(part, target, goal, progress);
                         Vector3f pivot = staged.pivot();
                         FRAME.put(bone, staged.cover(), pivot.x, pivot.y, pivot.z, staged.shape(), false);
                     } else if (SpiderMorph.supports(strain) && !firstPerson) {
                         WolfMorph.Pose staged = jointed.reshape(bone, part, end(strain, target, goal));
                         Vector3f pivot = staged.pivot();
-                        FRAME.put(bone, SpiderMorph.cover(gene.progress()), pivot.x, pivot.y, pivot.z, staged.shape(),
-                                SpiderMorph.phase(gene.progress()) >= 0.64F);
+                        FRAME.put(bone, SpiderMorph.cover(progress), pivot.x, pivot.y, pivot.z, staged.shape(),
+                                SpiderMorph.phase(progress) >= 0.64F);
                     } else {
-                        reshape(bone, part, target, goal, g, t, time(player) + bone.ordinal() * 7.3F, torso);
+                        reshape(bone, part, target, goal, g, t, time + bone.ordinal() * 7.3F, torso);
                     }
                     if (bone == Strain.Bone.BODY) {
                         float[] pivot = FRAME.pivot(bone);
@@ -200,18 +222,7 @@ public final class BodyMorph {
         }
 
         if (config.bodyMorph && config.hybridRender && !firstPerson) {
-            settle(model, strain, gene.progress());
-        }
-        BodyMotion.apply(model, player, gene);
-        copyOverlays(model);
-        if (config.bodyMorph) {
-            shed(model, strain, gene.progress());
-            if (ContinuousMorph.supports(strain) && config.hybridRender && !firstPerson) {
-                for (Strain.Bone bone : Strain.Bone.values()) {
-                    bone(model, bone).visible = false;
-                    overlay(model, bone).visible = false;
-                }
-            }
+            settle(model, strain, progress);
         }
     }
 
@@ -234,7 +245,9 @@ public final class BodyMorph {
             return JointMorph.End.of(goal, target.align(), target.aligned());
         }
         MorphCuboid.Core core = MorphCuboid.core(target.model());
-        return JointMorph.End.of(new Matrix4f(goal).mul(core.relative()), new Quaternionf(), core.box());
+        Quaternionf align = CompactMorph.alignment(strain.profile(), target.part().bone(), core.box());
+        return JointMorph.End.of(new Matrix4f(goal).mul(core.relative()), align,
+                core.box().rotated(new Quaternionf(align).conjugate()));
     }
 
     /**
@@ -299,7 +312,7 @@ public final class BodyMorph {
             PartPose saved = part.storePose();
             Matrix4f goal = plan.pose(target);
             FRAME.goal[bone.ordinal()] = goal;
-            WolfMorph.Pose staged = ContinuousMorph.reshape(strain, bone, part, MorphCuboid.core(target.model()),
+            WolfMorph.Pose staged = ContinuousMorph.reshape(strain, bone, part, ContinuousMorph.core(strain, plan, bone),
                     goal, progress);
             part.loadPose(saved);
             part.xScale = 1.0F;

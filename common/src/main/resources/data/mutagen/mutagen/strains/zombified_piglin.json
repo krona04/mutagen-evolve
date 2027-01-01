@@ -1,0 +1,180 @@
+{
+  "entity": "minecraft:zombified_piglin",
+  "color": "#B98A72",
+  "difficulty": 3,
+  "parent": {
+    "strain": "mutagen:piglin",
+    "research": 50
+  },
+  "synthesis": {
+    "catalyst": "minecraft:gold_nugget",
+    "catalyst_count": 6,
+    "time": 500
+  },
+  "body": {
+    "model_layer": "minecraft:zombified_piglin",
+    "spread": [
+      "head",
+      "body",
+      "right_arm",
+      "left_arm",
+      "right_leg",
+      "left_leg"
+    ],
+    "skin": "texture",
+    "parts": [
+      {
+        "part": "head"
+      },
+      {
+        "part": "body"
+      },
+      {
+        "part": "right_arm"
+      },
+      {
+        "part": "left_arm"
+      },
+      {
+        "part": "right_leg"
+      },
+      {
+        "part": "left_leg"
+      }
+    ]
+  },
+  "traits": [
+    {
+      "type": "mutagen:damage_factor",
+      "from_stage": "manifestation",
+      "damage_type": "#minecraft:is_fire",
+      "factor": 0.5
+    },
+    {
+      "type": "mutagen:mob_neutrality",
+      "from_stage": "manifestation",
+      "entities": [
+        "minecraft:zombified_piglin"
+      ]
+    },
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "mutation",
+      "attribute": "minecraft:generic.max_health",
+      "amount": 4
+    },
+    {
+      "type": "mutagen:effect_immunity",
+      "from_stage": "mutation",
+      "effects": [
+        "minecraft:hunger"
+      ]
+    },
+    {
+      "type": "mutagen:damage_factor",
+      "from_stage": "domination",
+      "damage_type": "#minecraft:is_fire",
+      "factor": 0
+    },
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "domination",
+      "attribute": "minecraft:generic.attack_damage",
+      "amount": 2
+    },
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "mutation",
+      "attribute": "minecraft:generic.movement_speed",
+      "amount": -0.08,
+      "operation": "add_multiplied_total"
+    },
+    {
+      "type": "mutagen:no_sleep",
+      "from_stage": "domination"
+    },
+    {
+      "type": "mutagen:diet",
+      "from_stage": "full",
+      "foods": "#mutagen:meat",
+      "description": "mutagen.trait.gameplay.meat"
+    }
+  ],
+  "abilities": [
+    {
+      "type": "mutagen:effect_burst",
+      "from_stage": "manifestation",
+      "name": "mutagen.ability.zombified_piglin.rot",
+      "cooldown": 500,
+      "cost": {
+        "hunger": 2
+      },
+      "effects": [
+        "minecraft:regeneration",
+        "minecraft:resistance"
+      ],
+      "duration": 120
+    },
+    {
+      "type": "mutagen:lunge",
+      "from_stage": "mutation",
+      "name": "mutagen.ability.zombified_piglin.fury",
+      "cooldown": 240,
+      "cost": {
+        "hunger": 3
+      },
+      "range": 10,
+      "power": 1.5,
+      "damage": 5
+    },
+    {
+      "type": "mutagen:rally",
+      "from_stage": "full",
+      "name": "mutagen.ability.zombified_piglin.horde",
+      "cooldown": 1400,
+      "cost": {
+        "hunger": 5
+      },
+      "apex": true,
+      "entities": [
+        "minecraft:zombified_piglin"
+      ],
+      "radius": 32,
+      "duration": 600
+    }
+  ],
+  "vision": {
+    "shader": "mutagen:shaders/post/piglin.json",
+    "from_stage": "manifestation"
+  },
+  "stability": {
+    "losses": 1.35,
+    "home": "nether",
+    "breakdown": [
+      {
+        "effect": "minecraft:strength"
+      },
+      {
+        "effect": "minecraft:hunger"
+      }
+    ],
+    "outbursts": [
+      {
+        "type": "lunge",
+        "chance": 0.4,
+        "radius": 8,
+        "damage": 4
+      },
+      {
+        "type": "pulse",
+        "chance": 0.2,
+        "radius": 3,
+        "damage": 3
+      },
+      {
+        "type": "hunger",
+        "chance": 0.3
+      }
+    ]
+  }
+}

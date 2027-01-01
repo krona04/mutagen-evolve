@@ -176,5 +176,31 @@
   "vision": {
     "shader": "mutagen:shaders/post/skeleton.json",
     "from_stage": "manifestation"
+  },
+  "stability": {
+    "losses": 0.85,
+    "recovery": 1.2,
+    "breakdown": [
+      {
+        "effect": "minecraft:slowness"
+      }
+    ],
+    "outbursts": [
+      {
+        "type": "aura",
+        "chance": 0.3,
+        "radius": 5,
+        "effect": "minecraft:slowness",
+        "seconds": 6
+      },
+      {
+        "type": "ability",
+        "chance": 0.35
+      },
+      {
+        "type": "jerk",
+        "chance": 0.25
+      }
+    ]
   }
 }

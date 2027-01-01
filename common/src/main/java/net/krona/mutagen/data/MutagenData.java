@@ -31,6 +31,90 @@ public final class MutagenData {
     private final java.util.Map<String, Cooldown> cooldowns = new java.util.LinkedHashMap<>();
     private boolean dirty = true;
 
+    /** Body stability from 0 to 100 (0.3). It belongs to the body, not to a strain. */
+    private float stability = net.krona.mutagen.stability.Stability.MAX;
+    /** Remaining ticks of a breakdown, 0 when there is none. */
+    private int breakdown;
+    /** Game time at which genetic trauma wears off. */
+    private long traumaUntil;
+    /** Game time at which a goat strain's broken horns grow back (0.3). */
+    private long hornsBack;
+    /** A foreign trait surfacing during a flare, or null. */
+    @Nullable
+    private Flare flare;
+
+    /** Where a block body has settled (0.3), or null. */
+    @Nullable
+    private net.krona.mutagen.mutation.BlockBody.Anchor anchor;
+    /** Ticks the owner's client has gone without movement input. Client only. */
+    private int idle;
+
+    @Nullable
+    public net.krona.mutagen.mutation.BlockBody.Anchor anchor() {
+        return anchor;
+    }
+
+    public void setAnchor(@Nullable net.krona.mutagen.mutation.BlockBody.Anchor anchor) {
+        this.anchor = anchor;
+    }
+
+    public int idle() {
+        return idle;
+    }
+
+    public void setIdle(int ticks) {
+        idle = ticks;
+    }
+
+    /** A trait of another strain that a flare brought to the surface until {@code until} (game time). */
+    public record Flare(ResourceLocation strain, int trait, long until) {
+    }
+
+    public float stability() {
+        return stability;
+    }
+
+    public void setStability(float value) {
+        stability = net.krona.mutagen.stability.Stability.clamp(value);
+    }
+
+    public int breakdown() {
+        return breakdown;
+    }
+
+    public void setBreakdown(int ticks) {
+        breakdown = Math.max(0, ticks);
+    }
+
+    public long traumaUntil() {
+        return traumaUntil;
+    }
+
+    public void setTraumaUntil(long gameTime) {
+        traumaUntil = gameTime;
+    }
+
+    public long hornsBack() {
+        return hornsBack;
+    }
+
+    public void setHornsBack(long gameTime) {
+        hornsBack = gameTime;
+    }
+
+    public boolean traumatized(long gameTime) {
+        return traumaUntil > gameTime;
+    }
+
+    @Nullable
+    public Flare flare() {
+        return flare;
+    }
+
+    public void setFlare(@Nullable Flare flare) {
+        this.flare = flare;
+    }
+
     public List<Gene> genes() {
         return genes;
     }
@@ -160,6 +244,32 @@ public final class MutagenData {
             }
             tag.put("Cooldowns", timers);
         }
+        CompoundTag body = new CompoundTag();
+        body.putFloat("Value", stability);
+        if (breakdown > 0) {
+            body.putInt("Breakdown", breakdown);
+        }
+        if (traumaUntil > 0L) {
+            body.putLong("Trauma", traumaUntil);
+        }
+        if (flare != null) {
+            body.putString("FlareStrain", flare.strain().toString());
+            body.putInt("FlareTrait", flare.trait());
+            body.putLong("FlareUntil", flare.until());
+        }
+        tag.put("Stability", body);
+        if (hornsBack > 0L) {
+            tag.putLong("HornsBack", hornsBack);
+        }
+        // Leaving the game while hanging from a wall must not end in a fall.
+        if (anchor != null) {
+            CompoundTag place = new CompoundTag();
+            place.putDouble("X", anchor.x());
+            place.putDouble("Y", anchor.y());
+            place.putDouble("Z", anchor.z());
+            place.putInt("Side", anchor.side().get3DDataValue());
+            tag.put("Anchor", place);
+        }
         return tag;
     }
 
@@ -183,6 +293,21 @@ public final class MutagenData {
                         Math.max(0, entry.getInt("Duration"))));
             }
         }
+        // Saves from before 0.3 have no stability and start with a calm body.
+        CompoundTag body = tag.getCompound("Stability");
+        stability = body.contains("Value", Tag.TAG_FLOAT)
+                ? net.krona.mutagen.stability.Stability.clamp(body.getFloat("Value"))
+                : net.krona.mutagen.stability.Stability.MAX;
+        breakdown = Math.max(0, body.getInt("Breakdown"));
+        traumaUntil = body.getLong("Trauma");
+        hornsBack = tag.getLong("HornsBack");
+        CompoundTag place = tag.getCompound("Anchor");
+        anchor = place.isEmpty() ? null : new net.krona.mutagen.mutation.BlockBody.Anchor(place.getDouble("X"),
+                place.getDouble("Y"), place.getDouble("Z"),
+                net.minecraft.core.Direction.from3DDataValue(place.getInt("Side")));
+        ResourceLocation flareStrain = ResourceLocation.tryParse(body.getString("FlareStrain"));
+        flare = flareStrain == null || body.getString("FlareStrain").isEmpty() ? null
+                : new Flare(flareStrain, body.getInt("FlareTrait"), body.getLong("FlareUntil"));
         markDirty();
     }
 
@@ -210,6 +335,11 @@ public final class MutagenData {
         }
         cooldowns.clear();
         cooldowns.putAll(other.cooldowns);
+        stability = other.stability;
+        breakdown = other.breakdown;
+        traumaUntil = other.traumaUntil;
+        hornsBack = other.hornsBack;
+        flare = other.flare;
         markDirty();
     }
 

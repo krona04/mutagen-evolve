@@ -39,13 +39,14 @@ import java.util.Set;
 /**
  * Render the creature model in place of the player model in full form.
  * <p>
- * Cache one dummy per species and copy the player's pose each frame. The vanilla mob renderer supplies
+ * Keep one creature per player and copy the player's pose each frame. The vanilla mob renderer supplies
  * layers such as armor, held items, and glowing spider eyes.
  */
 @Environment(EnvType.CLIENT)
 public final class FullFormRenderer {
     private static final Map<EntityType<?>, LivingEntity> DUMMIES = new HashMap<>();
     private static final Set<EntityType<?>> FAILED = new HashSet<>();
+    private static final Map<java.util.UUID, LivingEntity> OWN = new HashMap<>();
     private static Level cachedLevel;
 
     private FullFormRenderer() {
@@ -65,7 +66,23 @@ public final class FullFormRenderer {
         if (strain == null) {
             return null;
         }
-        return dummy(strain.entityType(), player.level());
+        LivingEntity shared = dummy(strain.entityType(), player.level());
+        if (shared == null) {
+            return null;
+        }
+        // Each player gets a creature of their own. Model mods such as Entity Model Features keep animation
+        // state (blinking, smoothing, random variants) per entity, so players must not share one.
+        LivingEntity own = OWN.get(player.getUUID());
+        if (own == null || own.getType() != shared.getType() || own.level() != player.level()) {
+            own = create(strain.entityType(), player.level());
+            if (own == null) {
+                return shared;
+            }
+            own.setUUID(java.util.UUID.nameUUIDFromBytes(("mutagen:" + player.getUUID()).getBytes(
+                    java.nio.charset.StandardCharsets.UTF_8)));
+            OWN.put(player.getUUID(), own);
+        }
+        return own;
     }
 
     /**
@@ -87,6 +104,7 @@ public final class FullFormRenderer {
         if (cachedLevel != level) {
             DUMMIES.clear();
             FAILED.clear();
+            OWN.clear();
             cachedLevel = level;
         }
         LivingEntity existing = DUMMIES.get(type);
@@ -96,18 +114,26 @@ public final class FullFormRenderer {
         if (FAILED.contains(type)) {
             return null;
         }
-        Entity created = type.create(level);
-        if (created instanceof LivingEntity living) {
-            if (living instanceof net.minecraft.world.entity.monster.Slime slime) {
-                // A fresh slime is the tiny one. Use the middle size, about one block.
-                slime.setSize(2, true);
-            }
+        LivingEntity living = create(type, level);
+        if (living != null) {
             DUMMIES.put(type, living);
             return living;
         }
         // Cache unsupported entity types to avoid attempting to create them every frame.
         FAILED.add(type);
         return null;
+    }
+
+    @Nullable
+    private static LivingEntity create(EntityType<?> type, Level level) {
+        if (!(type.create(level) instanceof LivingEntity living)) {
+            return null;
+        }
+        if (living instanceof net.minecraft.world.entity.monster.Slime slime) {
+            // A fresh slime is the tiny one. Use the middle size, about one block.
+            slime.setSize(2, true);
+        }
+        return living;
     }
 
     /** Copy all player state the renderer needs to pose the dummy. */

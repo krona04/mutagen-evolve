@@ -85,6 +85,21 @@ public interface Trait {
     default void onMeleeHurt(ServerPlayer player, LivingEntity attacker, Stage stage) {
     }
 
+    /** Attribute modifiers that depend on what the player is doing right now; rebuilt every second. */
+    default void liveAttributes(ServerPlayer player, Stage stage, AttributeSink sink) {
+    }
+
+    /** Whether footsteps make no sound and set off no vibrations. Check both sides. Since 0.3. */
+    default boolean silentSteps(Stage stage) {
+        return false;
+    }
+
+    /** Change an effect before it is applied to the player, such as making potions last longer. Since 0.3. */
+    default net.minecraft.world.effect.MobEffectInstance modifyEffect(net.minecraft.world.effect.MobEffectInstance effect,
+                                                                      Stage stage) {
+        return effect;
+    }
+
     @FunctionalInterface
     interface AttributeSink {
         void add(Holder<Attribute> attribute, double amount, AttributeModifier.Operation operation);

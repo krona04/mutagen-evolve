@@ -156,5 +156,30 @@
   "vision": {
     "shader": "mutagen:shaders/post/guardian.json",
     "from_stage": "manifestation"
+  },
+  "stability": {
+    "losses": 0.8,
+    "home": "water",
+    "breakdown": [
+      {
+        "effect": "minecraft:mining_fatigue",
+        "amplifier": 1
+      }
+    ],
+    "outbursts": [
+      {
+        "type": "aura",
+        "chance": 0.3,
+        "radius": 8,
+        "effect": "minecraft:mining_fatigue",
+        "seconds": 10
+      },
+      {
+        "type": "pulse",
+        "chance": 0.25,
+        "radius": 4,
+        "damage": 2
+      }
+    ]
   }
 }

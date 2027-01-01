@@ -32,8 +32,22 @@ public final class MorphCuboid {
     private static final Map<ModelPart, Core> CORES = new WeakHashMap<>();
     private MorphCuboid() {}
 
+    /** Half the thickness given to a flat cube, in model pixels. */
+    private static final float SHEET = 0.05F;
+    /** An own cube this many times smaller than one in a child part is a detail, like a goat's ear. */
+    private static final float DETAIL = 4;
+
+    /**
+     * Bounds of a cube. A flat one, such as an axolotl's leg, gets a hair's thickness: a limb cannot be mapped
+     * onto a volume with a zero side.
+     */
     public static Box bounds(ModelPart.Cube cube) {
-        return new Box(cube.minX, cube.minY, cube.minZ, cube.maxX, cube.maxY, cube.maxZ);
+        float x = flat(cube.minX, cube.maxX), y = flat(cube.minY, cube.maxY), z = flat(cube.minZ, cube.maxZ);
+        return new Box(cube.minX - x, cube.minY - y, cube.minZ - z, cube.maxX + x, cube.maxY + y, cube.maxZ + z);
+    }
+
+    private static float flat(float min, float max) {
+        return max - min < 0.01F ? SHEET : 0;
     }
 
     public static Box bounds(List<Vertex> vertices) {
@@ -52,16 +66,44 @@ public final class MorphCuboid {
         // The part's own cubes come first. A descendant may be a larger but hidden layer, like an illager's hat
         // inside the head, and the body must not morph towards it.
         for (ModelPart.Cube cube : ((ModelPartAccessor)(Object)root).mutagen$getCubes()) cubes.add(new Core(cube, List.of()));
-        if (cubes.isEmpty()) collect(root, List.of(), cubes);
+        List<Core> all = new ArrayList<>();
+        collect(root, List.of(), all);
+        // A goat's head part holds only the ears and the beard; the skull is in its child.
+        if (volume(cubes) * DETAIL < volume(all)) cubes = all;
         // Inflated cubes are outer layers (a robe over the body, a hat over the head), often half transparent.
         // Their bounds sit on half pixels; the solid body underneath is on whole pixels.
         List<Core> solid = cubes.stream().filter(c -> !inflated(c.cube())).toList();
         if (!solid.isEmpty()) cubes = new ArrayList<>(solid);
-        Core result = cubes.stream().max(Comparator.comparingDouble(c -> {
-            var size = c.box().size(); return size.x * size.y * size.z;
-        })).orElseThrow();
+        Core result = cubes.stream().max(Comparator.comparingDouble(MorphCuboid::volume)).orElseThrow();
         CORES.put(root, result);
         return result;
+    }
+
+    private static double volume(Core core) {
+        var size = core.box().size();
+        return size.x * size.y * size.z;
+    }
+
+    private static double volume(List<Core> cubes) {
+        return cubes.stream().filter(c -> !inflated(c.cube())).mapToDouble(MorphCuboid::volume).max().orElse(0);
+    }
+
+    /**
+     * One side of a part that holds both limbs, such as the crossed arms of a witch or a villager. Null when
+     * the part has no matching pair of cubes.
+     */
+    @org.jetbrains.annotations.Nullable
+    public static Core half(ModelPart part, boolean right) {
+        Core own = null;
+        boolean pair = false;
+        var cubes = ((ModelPartAccessor)(Object)part).mutagen$getCubes();
+        for (ModelPart.Cube a : cubes) {
+            if (right ? a.maxX > 0 : a.minX < 0) continue;
+            for (ModelPart.Cube b : cubes) if (Math.abs(a.minX + b.maxX) < 0.01F && Math.abs(a.maxX + b.minX) < 0.01F
+                    && a.minY == b.minY && a.maxY == b.maxY && a.minZ == b.minZ && a.maxZ == b.maxZ) pair = true;
+            if (own == null || volume(new Core(a, List.of())) > volume(own)) own = new Core(a, List.of());
+        }
+        return pair ? own : null;
     }
 
     /**
@@ -72,8 +114,9 @@ public final class MorphCuboid {
         // Compiled vertices are in blocks; cube bounds are in model pixels.
         for (Vertex vertex : vertices(cube)) {
             float x = vertex.x() * 16, y = vertex.y() * 16, z = vertex.z() * 16;
-            if (x < cube.minX - 0.01F || x > cube.maxX + 0.01F || y < cube.minY - 0.01F || y > cube.maxY + 0.01F
-                    || z < cube.minZ - 0.01F || z > cube.maxZ + 0.01F) {
+            Box box = bounds(cube);
+            if (x < box.minX() - 0.01F || x > box.maxX() + 0.01F || y < box.minY() - 0.01F || y > box.maxY() + 0.01F
+                    || z < box.minZ() - 0.01F || z > box.maxZ() + 0.01F) {
                 return true;
             }
         }
@@ -93,8 +136,24 @@ public final class MorphCuboid {
         return VERTICES.computeIfAbsent(cube, key -> {
             Capture capture = new Capture();
             key.compile(new PoseStack().last(), capture, 0, 0, -1);
-            return List.copyOf(capture.vertices);
+            return List.copyOf(thicken(key, capture.vertices));
         });
+    }
+
+    /** Push the faces of a flat cube apart. Its corners coincide, so a unit cube tells which side each is on. */
+    private static List<Vertex> thicken(ModelPart.Cube cube, List<Vertex> vertices) {
+        float x = flat(cube.minX, cube.maxX), y = flat(cube.minY, cube.maxY), z = flat(cube.minZ, cube.maxZ);
+        if (x == 0 && y == 0 && z == 0 || vertices.size() != 24) return vertices;
+        Capture unit = new Capture();
+        new ModelPart.Cube(0, 0, -1, -1, -1, 2, 2, 2, 0, 0, 0, false, 64, 64,
+                EnumSet.allOf(net.minecraft.core.Direction.class)).compile(new PoseStack().last(), unit, 0, 0, -1);
+        List<Vertex> result = new ArrayList<>();
+        for (int i = 0; i < 24; i++) {
+            Vertex v = vertices.get(i), side = unit.vertices.get(i);
+            result.add(new Vertex(v.x + Math.signum(side.x) * x / 16, v.y + Math.signum(side.y) * y / 16,
+                    v.z + Math.signum(side.z) * z / 16, v.u, v.v, v.nx, v.ny, v.nz));
+        }
+        return result;
     }
 
     public static org.joml.Vector3f position(Box target, Box shape, Vertex corner) {

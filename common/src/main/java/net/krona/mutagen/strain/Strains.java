@@ -34,7 +34,7 @@ public final class Strains {
 
     static {
         TRACKED_ATTRIBUTES.addAll(List.of(Attributes.MAX_HEALTH, Attributes.MOVEMENT_SPEED,
-                Attributes.ATTACK_DAMAGE, Attributes.ATTACK_SPEED, Attributes.ARMOR,
+                Attributes.ATTACK_DAMAGE, Attributes.ATTACK_SPEED, Attributes.ARMOR, Attributes.ARMOR_TOUGHNESS,
                 Attributes.KNOCKBACK_RESISTANCE, Attributes.SCALE,
                 Attributes.BLOCK_INTERACTION_RANGE, Attributes.ENTITY_INTERACTION_RANGE));
     }

@@ -109,7 +109,7 @@ public final class GameplayBalanceCheck {
                 strains++;
             }
         }
-        check(strains==18&&abilities==54,"Complete shipped roster");
+        check(strains==25&&abilities==75,"Complete shipped roster");
         System.out.println("Gameplay checks passed: "+checks+" checks, "+strains+" strains, "+abilities+" abilities.");
     }
 
@@ -166,6 +166,12 @@ public final class GameplayBalanceCheck {
             check(restored.equals(timer), "Cooldown packet preserves strain and world tick");
             check(restored.remaining(3_000_000_050L) == 150, "Reconnect restores remaining cooldown, not its full duration");
             check(restored.remaining(3_000_000_200L) == 0, "Expired cooldown is ready");
+            for (double x = -2.0D; x < 2.0D; x += 0.07D) {
+                var at = new net.minecraft.world.phys.Vec3(x, 64.0D, -x);
+                for (int tick = 0; tick < 8; tick++) at = at.add(net.krona.mutagen.mutation.BlockBody.slide(at));
+                check(Math.abs(at.x - Math.floor(x) - 0.5D) < 1.0E-6D && Math.abs(at.z - Math.floor(-x) - 0.5D) < 1.0E-6D
+                        && at.y == 64.0D, "A block body slides into the middle of its own cell");
+            }
         } finally {
             dataBuffer.release();
         }

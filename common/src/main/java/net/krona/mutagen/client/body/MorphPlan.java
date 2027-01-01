@@ -361,6 +361,18 @@ public final class MorphPlan {
         return root(layer, strain);
     }
 
+    /**
+     * Bake a model layer from its definition, bypassing mods that replace models from resource packs (Entity
+     * Model Features and Fresh Animations). The transformation is written against the plain part tree: a
+     * replaced model may rename parts, move their boxes into children or leave a part empty. The full form
+     * is drawn by the creature's own renderer, so it still shows the resource pack's model and animations.
+     */
+    public static ModelPart plainLayer(ModelLayerLocation location) {
+        var models = Minecraft.getInstance().getEntityModels();
+        var definition = ((net.krona.mutagen.mixin.client.EntityModelSetAccessor) models).mutagen$getRoots().get(location);
+        return definition != null ? definition.bakeRoot() : models.bakeLayer(location);
+    }
+
     @Nullable
     private static ModelPart root(String layer, Strain strain) {
         return ROOTS.computeIfAbsent(layer, key -> {
@@ -368,8 +380,7 @@ public final class MorphPlan {
                 int split = key.indexOf('#');
                 ResourceLocation model = ResourceLocation.parse(split < 0 ? key : key.substring(0, split));
                 String name = split < 0 ? "main" : key.substring(split + 1);
-                return Optional.of(Minecraft.getInstance().getEntityModels()
-                        .bakeLayer(new ModelLayerLocation(model, name)));
+                return Optional.of(plainLayer(new ModelLayerLocation(model, name)));
             } catch (Exception e) {
                 LOGGER.warn("[Mutagen] No model layer {} for strain {}: the body will change skin, not shape",
                         key, strain.id());

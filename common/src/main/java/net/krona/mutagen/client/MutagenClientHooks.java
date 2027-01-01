@@ -90,6 +90,20 @@ public final class MutagenClientHooks {
         context.queue(() -> ClientAbilities.startCooldown(payload));
     }
 
+    /** Receive the owner's stability state (0.3). */
+    public static void handleAnchor(MutagenNetwork.AnchorPayload payload, NetworkManager.PacketContext context) {
+        context.queue(() -> {
+            Minecraft minecraft = Minecraft.getInstance();
+            if (minecraft.level != null && minecraft.level.getEntity(payload.entityId()) instanceof Player player) {
+                MutagenPlayer.of(player).setAnchor(payload.anchor());
+            }
+        });
+    }
+
+    public static void handleStability(MutagenNetwork.StabilityPayload payload, NetworkManager.PacketContext context) {
+        context.queue(() -> ClientStability.apply(payload));
+    }
+
     public static void handleKnowledge(MutagenNetwork.KnowledgePayload payload, NetworkManager.PacketContext context) {
         context.queue(() -> ClientKnowledge.apply(payload.replace(), payload.entries()));
     }

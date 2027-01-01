@@ -104,6 +104,11 @@ public final class Traits {
     public static final TraitType<ArrowEffect> ARROW_EFFECT = TraitType.register("arrow_effect", ArrowEffect.CODEC);
     public static final TraitType<Repel> REPEL = TraitType.register("repel", Repel.CODEC);
     public static final TraitType<Hop> HOP = TraitType.register("hop", Hop.CODEC);
+    public static final TraitType<EffectPotency> EFFECT_POTENCY = TraitType.register("effect_potency", EffectPotency.CODEC);
+    public static final TraitType<StillArmor> STILL_ARMOR = TraitType.register("still_armor", StillArmor.CODEC);
+    public static final TraitType<PanicTeleport> PANIC_TELEPORT = TraitType.register("panic_teleport", PanicTeleport.CODEC);
+    public static final TraitType<BlockBody> BLOCK_BODY = TraitType.register("block_body", BlockBody.CODEC);
+    public static final TraitType<SilentSteps> SILENT_STEPS = TraitType.register("silent_steps", SilentSteps.CODEC);
 
     /** The {@code "type"} field determines how to decode the remaining trait fields. */
     public static final Codec<Trait> CODEC = TraitType.CODEC.dispatch("type", Trait::type, TraitType::codec);
@@ -337,6 +342,184 @@ public final class Traits {
 
         @Override
         public boolean weakness() {
+            return true;
+        }
+    }
+
+    /**
+     * Beneficial effects the player receives, such as potions, last {@code factor} times longer. Effects
+     * from beacons and the strain itself are left alone. Since 0.3.
+     */
+    public record EffectPotency(Stage minStage, float factor, Optional<String> descriptionKey) implements Trait {
+        static final MapCodec<EffectPotency> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                stage(EffectPotency::minStage),
+                Codec.floatRange(1.0F, 4.0F).optionalFieldOf("factor", 1.5F).forGetter(EffectPotency::factor),
+                descriptionField(EffectPotency::descriptionKey)
+        ).apply(instance, EffectPotency::new));
+
+        @Override public TraitType<?> type() { return EFFECT_POTENCY; }
+
+        @Override
+        public Component description() {
+            return describe(descriptionKey, Component.translatable("mutagen.trait.effect_potency",
+                    String.format(java.util.Locale.ROOT, "%.1f", factor)));
+        }
+
+        @Override
+        public MobEffectInstance modifyEffect(MobEffectInstance effect, Stage stage) {
+            if (effect.isAmbient() || effect.isInfiniteDuration() || effect.getDuration() <= 20
+                    || !effect.getEffect().value().isBeneficial()) {
+                return effect;
+            }
+            return new MobEffectInstance(effect.getEffect(), Math.round(effect.getDuration() * factor),
+                    effect.getAmplifier(), effect.isAmbient(), effect.isVisible(), effect.showIcon());
+        }
+    }
+
+    /**
+     * After standing still for {@code after} seconds the body closes up and gains {@code armor}, until it
+     * moves again. Since 0.3.
+     */
+    public record StillArmor(Stage minStage, double armor, double toughness, int after,
+                             Optional<String> descriptionKey) implements Trait {
+        static final MapCodec<StillArmor> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                stage(StillArmor::minStage),
+                Codec.doubleRange(0.0D, 30.0D).optionalFieldOf("armor", 10.0D).forGetter(StillArmor::armor),
+                Codec.doubleRange(0.0D, 20.0D).optionalFieldOf("toughness", 0.0D).forGetter(StillArmor::toughness),
+                Codec.intRange(1, 60).optionalFieldOf("after", 2).forGetter(StillArmor::after),
+                descriptionField(StillArmor::descriptionKey)
+        ).apply(instance, StillArmor::new));
+
+        /** Last position and seconds spent still, per player. */
+        private static final Map<UUID, double[]> STILL = new ConcurrentHashMap<>();
+
+        @Override public TraitType<?> type() { return STILL_ARMOR; }
+
+        @Override
+        public Component description() {
+            return describe(descriptionKey, Component.translatable("mutagen.trait.still_armor", (int) armor));
+        }
+
+        @Override
+        public void tick(ServerPlayer player, Stage stage) {
+            double[] state = STILL.computeIfAbsent(player.getUUID(), id -> new double[] {player.getX(), player.getY(), player.getZ(), 0});
+            boolean moved = player.distanceToSqr(state[0], state[1], state[2]) > 0.01D;
+            state[0] = player.getX();
+            state[1] = player.getY();
+            state[2] = player.getZ();
+            boolean was = state[3] >= after;
+            state[3] = moved ? 0 : state[3] + 1;
+            if (!was && state[3] >= after) {
+                player.level().playSound(null, player.blockPosition(), SoundEvents.SHULKER_CLOSE, SoundSource.PLAYERS, 0.8F, 1.0F);
+            } else if (was && moved) {
+                player.level().playSound(null, player.blockPosition(), SoundEvents.SHULKER_OPEN, SoundSource.PLAYERS, 0.8F, 1.0F);
+            }
+        }
+
+        @Override
+        public void liveAttributes(ServerPlayer player, Stage stage, AttributeSink sink) {
+            double[] state = STILL.get(player.getUUID());
+            if (state != null && state[3] >= after) {
+                sink.add(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR, armor, AttributeModifier.Operation.ADD_VALUE);
+                if (toughness > 0.0D) {
+                    sink.add(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS, toughness,
+                            AttributeModifier.Operation.ADD_VALUE);
+                }
+            }
+        }
+    }
+
+    /**
+     * When health falls to {@code health} or lower, the body teleports away on its own, at most once per
+     * {@code cooldown} ticks. Since 0.3.
+     */
+    public record PanicTeleport(Stage minStage, float health, double range, int cooldown,
+                                Optional<String> descriptionKey) implements Trait {
+        static final MapCodec<PanicTeleport> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                stage(PanicTeleport::minStage),
+                Codec.floatRange(1.0F, 40.0F).optionalFieldOf("health", 6.0F).forGetter(PanicTeleport::health),
+                Codec.doubleRange(2.0D, 32.0D).optionalFieldOf("range", 8.0D).forGetter(PanicTeleport::range),
+                Codec.intRange(20, 12000).optionalFieldOf("cooldown", 300).forGetter(PanicTeleport::cooldown),
+                descriptionField(PanicTeleport::descriptionKey)
+        ).apply(instance, PanicTeleport::new));
+
+        private static final Map<UUID, Long> NEXT = new ConcurrentHashMap<>();
+
+        @Override public TraitType<?> type() { return PANIC_TELEPORT; }
+
+        @Override
+        public boolean weakness() {
+            return true;
+        }
+
+        @Override
+        public Component description() {
+            return describe(descriptionKey, Component.translatable("mutagen.trait.panic_teleport"));
+        }
+
+        @Override
+        public void tick(ServerPlayer player, Stage stage) {
+            long now = player.level().getGameTime();
+            if (player.getHealth() > health || player.isSpectator() || now < NEXT.getOrDefault(player.getUUID(), 0L)) {
+                return;
+            }
+            RandomSource random = player.getRandom();
+            double fromX = player.getX();
+            double fromY = player.getY();
+            double fromZ = player.getZ();
+            for (int attempt = 0; attempt < 16; attempt++) {
+                double x = fromX + (random.nextDouble() - 0.5D) * 2.0D * range;
+                double y = fromY + random.nextInt(9) - 4;
+                double z = fromZ + (random.nextDouble() - 0.5D) * 2.0D * range;
+                if (player.isPassenger()) {
+                    player.stopRiding();
+                }
+                if (player.randomTeleport(x, y, z, true)) {
+                    player.level().playSound(null, fromX, fromY, fromZ, SoundEvents.SHULKER_TELEPORT, SoundSource.PLAYERS, 1.0F, 1.0F);
+                    player.level().playSound(null, player.blockPosition(), SoundEvents.SHULKER_TELEPORT, SoundSource.PLAYERS, 1.0F, 1.0F);
+                    player.resetFallDistance();
+                    NEXT.put(player.getUUID(), now + cooldown);
+                    return;
+                }
+            }
+        }
+    }
+
+    /**
+     * The body is a block: {@code after} ticks after stopping it lines up with the grid and becomes solid. See
+     * {@link net.krona.mutagen.mutation.BlockBody}. Since 0.3.
+     */
+    public record BlockBody(Stage minStage, int after, Optional<String> descriptionKey) implements Trait {
+        static final MapCodec<BlockBody> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                stage(BlockBody::minStage),
+                Codec.intRange(1, 1200).optionalFieldOf("after", 10).forGetter(BlockBody::after),
+                descriptionField(BlockBody::descriptionKey)
+        ).apply(instance, BlockBody::new));
+
+        @Override public TraitType<?> type() { return BLOCK_BODY; }
+
+        @Override
+        public Component description() {
+            return describe(descriptionKey, Component.translatable("mutagen.trait.block_body"));
+        }
+    }
+
+    /** Footsteps make no sound and set off no sculk. Since 0.3. */
+    public record SilentSteps(Stage minStage, Optional<String> descriptionKey) implements Trait {
+        static final MapCodec<SilentSteps> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                stage(SilentSteps::minStage),
+                descriptionField(SilentSteps::descriptionKey)
+        ).apply(instance, SilentSteps::new));
+
+        @Override public TraitType<?> type() { return SILENT_STEPS; }
+
+        @Override
+        public Component description() {
+            return describe(descriptionKey, Component.translatable("mutagen.trait.silent_steps"));
+        }
+
+        @Override
+        public boolean silentSteps(Stage stage) {
             return true;
         }
     }
@@ -800,8 +983,12 @@ public final class Traits {
 
         @Override
         public Component description() {
+            // Without a description, name the tag through its translation key (the 1.21 convention
+            // tag.item.<namespace>.<path>) and fall back to the bare path, never the raw "#ns:path".
+            String path = foods.location().getPath();
             return describe(descriptionKey, Component.translatable("mutagen.trait.diet",
-                    foods.location().getPath()));
+                    Component.translatableWithFallback("tag.item." + foods.location().getNamespace() + "."
+                            + path.replace('/', '.'), path.replace('_', ' '))));
         }
 
         @Override

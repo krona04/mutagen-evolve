@@ -1,0 +1,179 @@
+{
+  "entity": "minecraft:wither_skeleton",
+  "color": "#3B3B3B",
+  "difficulty": 5,
+  "parent": {
+    "strain": "mutagen:skeleton",
+    "research": 60
+  },
+  "synthesis": {
+    "catalyst": "minecraft:coal",
+    "catalyst_count": 4,
+    "time": 600
+  },
+  "body": {
+    "model_layer": "minecraft:wither_skeleton",
+    "spread": [
+      "right_arm",
+      "right_leg",
+      "left_leg",
+      "left_arm",
+      "body",
+      "head"
+    ],
+    "skin": "texture",
+    "parts": [
+      {
+        "part": "head"
+      },
+      {
+        "part": "body"
+      },
+      {
+        "part": "right_arm"
+      },
+      {
+        "part": "left_arm"
+      },
+      {
+        "part": "right_leg"
+      },
+      {
+        "part": "left_leg"
+      }
+    ],
+    "reach": 0.5
+  },
+  "traits": [
+    {
+      "type": "mutagen:effect_immunity",
+      "from_stage": "manifestation",
+      "effects": [
+        "minecraft:wither"
+      ]
+    },
+    {
+      "type": "mutagen:on_hit_effect",
+      "from_stage": "manifestation",
+      "effect": "minecraft:wither",
+      "duration": 100
+    },
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "mutation",
+      "attribute": "minecraft:generic.attack_damage",
+      "amount": 3
+    },
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "mutation",
+      "attribute": "minecraft:generic.max_health",
+      "amount": 4
+    },
+    {
+      "type": "mutagen:damage_factor",
+      "from_stage": "mutation",
+      "damage_type": "#minecraft:is_fire",
+      "factor": 0
+    },
+    {
+      "type": "mutagen:damage_factor",
+      "from_stage": "mutation",
+      "damage_type": "#minecraft:is_explosion",
+      "factor": 1.5
+    },
+    {
+      "type": "mutagen:homesick",
+      "from_stage": "domination",
+      "dimension": "minecraft:the_nether",
+      "effects": [
+        "minecraft:weakness"
+      ]
+    },
+    {
+      "type": "mutagen:no_sleep",
+      "from_stage": "domination"
+    }
+  ],
+  "abilities": [
+    {
+      "type": "mutagen:lunge",
+      "from_stage": "manifestation",
+      "name": "mutagen.ability.wither_skeleton.strike",
+      "cooldown": 220,
+      "cost": {
+        "hunger": 2
+      },
+      "range": 8,
+      "power": 1.4,
+      "damage": 5
+    },
+    {
+      "type": "mutagen:hex",
+      "from_stage": "mutation",
+      "name": "mutagen.ability.wither_skeleton.gaze",
+      "cooldown": 300,
+      "cost": {
+        "hunger": 3
+      },
+      "range": 10,
+      "effects": [
+        "minecraft:wither"
+      ],
+      "duration": 100,
+      "amplifier": 1,
+      "particle": "minecraft:smoke"
+    },
+    {
+      "type": "mutagen:hex",
+      "from_stage": "full",
+      "name": "mutagen.ability.wither_skeleton.soot",
+      "cooldown": 1300,
+      "cost": {
+        "hunger": 5
+      },
+      "apex": true,
+      "radius": 6,
+      "effects": [
+        "minecraft:wither",
+        "minecraft:blindness"
+      ],
+      "duration": 120,
+      "amplifier": 1,
+      "particle": "minecraft:large_smoke"
+    }
+  ],
+  "vision": {
+    "shader": "mutagen:shaders/post/skeleton.json",
+    "from_stage": "manifestation"
+  },
+  "stability": {
+    "losses": 1.5,
+    "home": "nether",
+    "breakdown": [
+      {
+        "effect": "minecraft:strength",
+        "amplifier": 1
+      }
+    ],
+    "outbursts": [
+      {
+        "type": "lunge",
+        "chance": 0.4,
+        "radius": 8,
+        "damage": 5
+      },
+      {
+        "type": "aura",
+        "chance": 0.25,
+        "radius": 3,
+        "effect": "minecraft:wither",
+        "seconds": 4
+      },
+      {
+        "type": "ability",
+        "chance": 0.15
+      }
+    ]
+  }
+}

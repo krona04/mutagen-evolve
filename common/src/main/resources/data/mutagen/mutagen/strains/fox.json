@@ -1,0 +1,182 @@
+{
+  "entity": "minecraft:fox",
+  "color": "#E37C2E",
+  "difficulty": 2,
+  "synthesis": {
+    "catalyst": "minecraft:sweet_berries",
+    "catalyst_count": 3,
+    "time": 350
+  },
+  "body": {
+    "model_layer": "minecraft:fox",
+    "spread": [
+      "head",
+      "body",
+      "right_arm",
+      "left_arm",
+      "right_leg",
+      "left_leg"
+    ],
+    "skin": "color",
+    "parts": [
+      {
+        "part": "head"
+      },
+      {
+        "part": "body"
+      },
+      {
+        "part": "right_front_leg",
+        "bone": "right_arm"
+      },
+      {
+        "part": "left_front_leg",
+        "bone": "left_arm"
+      },
+      {
+        "part": "right_hind_leg",
+        "bone": "right_leg"
+      },
+      {
+        "part": "left_hind_leg",
+        "bone": "left_leg"
+      },
+      {
+        "part": "body/tail",
+        "bone": "body",
+        "grow": true
+      }
+    ]
+  },
+  "traits": [
+    {
+      "type": "mutagen:dark_effect",
+      "from_stage": "manifestation",
+      "effect": "minecraft:night_vision",
+      "max_light": 7
+    },
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "manifestation",
+      "attribute": "minecraft:generic.movement_speed",
+      "amount": 0.1,
+      "operation": "add_multiplied_total"
+    },
+    {
+      "type": "mutagen:silent_steps",
+      "from_stage": "mutation"
+    },
+    {
+      "type": "mutagen:dark_effect",
+      "from_stage": "domination",
+      "effect": "minecraft:speed",
+      "max_light": 7
+    },
+    {
+      "type": "mutagen:damage_factor",
+      "from_stage": "domination",
+      "damage_type": "#minecraft:is_fall",
+      "factor": 0.5
+    },
+    {
+      "type": "mutagen:hoard",
+      "from_stage": "mutation",
+      "items": "#mutagen:fox_prey",
+      "description": "mutagen.trait.fox.grip"
+    },
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "domination",
+      "attribute": "minecraft:generic.max_health",
+      "amount": -4
+    },
+    {
+      "type": "mutagen:fear",
+      "from_stage": "domination",
+      "entities": [
+        "minecraft:wolf",
+        "minecraft:polar_bear"
+      ]
+    },
+    {
+      "type": "mutagen:no_offhand",
+      "from_stage": "full"
+    }
+  ],
+  "abilities": [
+    {
+      "type": "mutagen:leap",
+      "from_stage": "manifestation",
+      "name": "mutagen.ability.fox.pounce",
+      "cooldown": 140,
+      "cost": {
+        "hunger": 1.5
+      },
+      "power": 1.1,
+      "lift": 0.9
+    },
+    {
+      "type": "mutagen:effect_burst",
+      "from_stage": "mutation",
+      "name": "mutagen.ability.fox.prowl",
+      "cooldown": 500,
+      "cost": {
+        "hunger": 2
+      },
+      "requires": "dark",
+      "effects": [
+        "minecraft:speed",
+        "minecraft:invisibility"
+      ],
+      "duration": 200
+    },
+    {
+      "type": "mutagen:lunge",
+      "from_stage": "full",
+      "name": "mutagen.ability.fox.dive",
+      "cooldown": 900,
+      "cost": {
+        "hunger": 4
+      },
+      "apex": true,
+      "range": 12,
+      "power": 1.8,
+      "damage": 7
+    }
+  ],
+  "vision": {
+    "shader": "mutagen:shaders/post/cat.json",
+    "from_stage": "manifestation"
+  },
+  "stability": {
+    "losses": 1.05,
+    "home": "dark",
+    "breakdown": [
+      {
+        "effect": "minecraft:speed",
+        "amplifier": 1
+      },
+      {
+        "effect": "minecraft:hunger"
+      }
+    ],
+    "outbursts": [
+      {
+        "type": "lunge",
+        "chance": 0.4,
+        "radius": 8,
+        "power": 1.3,
+        "damage": 3
+      },
+      {
+        "type": "bounce",
+        "chance": 0.2,
+        "power": 0.9
+      },
+      {
+        "type": "hunger",
+        "chance": 0.25
+      }
+    ]
+  }
+}

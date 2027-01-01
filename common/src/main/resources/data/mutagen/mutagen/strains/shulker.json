@@ -1,0 +1,167 @@
+{
+  "entity": "minecraft:shulker",
+  "color": "#946794",
+  "difficulty": 7,
+  "synthesis": {
+    "catalyst": "minecraft:shulker_shell",
+    "catalyst_count": 1,
+    "time": 800
+  },
+  "body": {
+    "model_layer": "minecraft:shulker",
+    "spread": [
+      "body",
+      "head",
+      "right_arm",
+      "left_arm",
+      "right_leg",
+      "left_leg"
+    ],
+    "skin": "color",
+    "parts": [
+      {
+        "part": "lid",
+        "bone": "body"
+      },
+      {
+        "part": "base",
+        "bone": "right_leg"
+      },
+      {
+        "part": "base",
+        "bone": "left_leg"
+      },
+      {
+        "part": "head"
+      }
+    ],
+    "width": 0.98
+  },
+  "traits": [
+    {
+      "type": "mutagen:still_armor",
+      "from_stage": "manifestation",
+      "armor": 8,
+      "toughness": 2,
+      "after": 2
+    },
+    {
+      "type": "mutagen:arrow_effect",
+      "from_stage": "mutation",
+      "effect": "minecraft:levitation",
+      "duration": 60
+    },
+    {
+      "type": "mutagen:effect_immunity",
+      "from_stage": "mutation",
+      "effects": [
+        "minecraft:levitation"
+      ]
+    },
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "domination",
+      "attribute": "minecraft:generic.armor",
+      "amount": 4
+    },
+    {
+      "type": "mutagen:panic_teleport",
+      "from_stage": "mutation",
+      "health": 6,
+      "range": 10,
+      "cooldown": 300
+    },
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "domination",
+      "attribute": "minecraft:generic.movement_speed",
+      "amount": -0.1,
+      "operation": "add_multiplied_total"
+    },
+    {
+      "type": "mutagen:no_offhand",
+      "from_stage": "full"
+    },
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "mutation",
+      "attribute": "minecraft:generic.step_height",
+      "amount": 0.5
+    },
+    {
+      "type": "mutagen:block_body",
+      "from_stage": "full"
+    }
+  ],
+  "abilities": [
+    {
+      "type": "mutagen:hex",
+      "from_stage": "manifestation",
+      "name": "mutagen.ability.shulker.bullet",
+      "cooldown": 200,
+      "cost": {
+        "hunger": 2
+      },
+      "range": 16,
+      "effects": [
+        "minecraft:levitation"
+      ],
+      "duration": 80,
+      "particle": "minecraft:end_rod"
+    },
+    {
+      "type": "mutagen:blink",
+      "from_stage": "mutation",
+      "name": "mutagen.ability.shulker.shift",
+      "cooldown": 60,
+      "cost": {
+        "hunger": 1
+      },
+      "range": 16
+    },
+    {
+      "type": "mutagen:hex",
+      "from_stage": "full",
+      "name": "mutagen.ability.shulker.field",
+      "cooldown": 1300,
+      "cost": {
+        "hunger": 5
+      },
+      "apex": true,
+      "radius": 8,
+      "effects": [
+        "minecraft:levitation",
+        "minecraft:glowing"
+      ],
+      "duration": 100,
+      "amplifier": 1,
+      "particle": "minecraft:end_rod"
+    }
+  ],
+  "stability": {
+    "losses": 0.9,
+    "breakdown": [
+      {
+        "effect": "minecraft:slowness",
+        "amplifier": 1
+      },
+      {
+        "effect": "minecraft:resistance"
+      }
+    ],
+    "outbursts": [
+      {
+        "type": "teleport",
+        "chance": 0.25,
+        "radius": 8
+      },
+      {
+        "type": "aura",
+        "chance": 0.25,
+        "radius": 5,
+        "effect": "minecraft:levitation",
+        "seconds": 3
+      }
+    ]
+  }
+}

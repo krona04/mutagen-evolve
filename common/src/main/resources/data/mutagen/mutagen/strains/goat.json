@@ -1,0 +1,162 @@
+{
+  "entity": "minecraft:goat",
+  "color": "#D8D2C4",
+  "difficulty": 2,
+  "synthesis": {
+    "catalyst": "minecraft:wheat",
+    "catalyst_count": 4,
+    "time": 350
+  },
+  "body": {
+    "model_layer": "minecraft:goat",
+    "spread": [
+      "head",
+      "body",
+      "right_arm",
+      "left_arm",
+      "right_leg",
+      "left_leg"
+    ],
+    "skin": "color",
+    "parts": [
+      {
+        "part": "head"
+      },
+      {
+        "part": "body"
+      },
+      {
+        "part": "right_front_leg",
+        "bone": "right_arm"
+      },
+      {
+        "part": "left_front_leg",
+        "bone": "left_arm"
+      },
+      {
+        "part": "right_hind_leg",
+        "bone": "right_leg"
+      },
+      {
+        "part": "left_hind_leg",
+        "bone": "left_leg"
+      }
+    ]
+  },
+  "traits": [
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "manifestation",
+      "attribute": "minecraft:generic.jump_strength",
+      "amount": 0.15
+    },
+    {
+      "type": "mutagen:damage_factor",
+      "from_stage": "manifestation",
+      "damage_type": "#minecraft:is_fall",
+      "factor": 0.5
+    },
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "mutation",
+      "attribute": "minecraft:generic.knockback_resistance",
+      "amount": 0.3
+    },
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "mutation",
+      "attribute": "minecraft:generic.step_height",
+      "amount": 0.5
+    },
+    {
+      "type": "mutagen:freeze_immunity",
+      "from_stage": "domination"
+    },
+    {
+      "type": "mutagen:diet",
+      "from_stage": "mutation",
+      "foods": "#mutagen:plant_foods",
+      "description": "mutagen.trait.goat.plants"
+    },
+    {
+      "type": "mutagen:no_tools",
+      "from_stage": "domination"
+    },
+    {
+      "type": "mutagen:no_crafting",
+      "from_stage": "full"
+    }
+  ],
+  "abilities": [
+    {
+      "type": "mutagen:ram",
+      "from_stage": "manifestation",
+      "name": "mutagen.ability.goat.ram",
+      "cooldown": 160,
+      "cost": {
+        "hunger": 2
+      },
+      "range": 8,
+      "power": 1.4,
+      "damage": 4,
+      "knockback": 2,
+      "horn_chance": 0.1
+    },
+    {
+      "type": "mutagen:leap",
+      "from_stage": "mutation",
+      "name": "mutagen.ability.goat.bound",
+      "cooldown": 200,
+      "cost": {
+        "hunger": 2
+      },
+      "power": 0.6,
+      "lift": 1.4
+    },
+    {
+      "type": "mutagen:ram",
+      "from_stage": "full",
+      "name": "mutagen.ability.goat.avalanche",
+      "cooldown": 1000,
+      "cost": {
+        "hunger": 5
+      },
+      "apex": true,
+      "range": 14,
+      "power": 2.2,
+      "damage": 10,
+      "knockback": 4.5,
+      "horn_chance": 0.3
+    }
+  ],
+  "stability": {
+    "losses": 0.85,
+    "home": "ground",
+    "breakdown": [
+      {
+        "effect": "minecraft:jump_boost",
+        "amplifier": 1
+      }
+    ],
+    "outbursts": [
+      {
+        "type": "lunge",
+        "chance": 0.35,
+        "radius": 8,
+        "power": 1.4,
+        "damage": 3
+      },
+      {
+        "type": "shockwave",
+        "chance": 0.15,
+        "radius": 3,
+        "power": 1.5,
+        "damage": 1
+      },
+      {
+        "type": "bounce",
+        "chance": 0.25
+      }
+    ]
+  }
+}

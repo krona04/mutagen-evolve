@@ -174,5 +174,35 @@
   "vision": {
     "shader": "mutagen:shaders/post/cat.json",
     "from_stage": "manifestation"
+  },
+  "stability": {
+    "losses": 0.8,
+    "home": "dark",
+    "breakdown": [
+      {
+        "effect": "minecraft:speed",
+        "amplifier": 2
+      }
+    ],
+    "outbursts": [
+      {
+        "type": "shockwave",
+        "chance": 0.3,
+        "radius": 5,
+        "power": 1.2,
+        "damage": 0
+      },
+      {
+        "type": "bounce",
+        "chance": 0.25,
+        "power": 0.8
+      },
+      {
+        "type": "lunge",
+        "chance": 0.2,
+        "radius": 6,
+        "damage": 2
+      }
+    ]
   }
 }

@@ -85,6 +85,9 @@ public final class Mutation {
             return false;
         }
 
+        // A dose on top of a reserve the body is still absorbing, or of dirty serum, costs stability (0.3).
+        net.krona.mutagen.stability.StabilityLogic.onDose(player, existing != null && existing.pending() > 0.0F,
+                quality);
         MutagenData.Gene gene = data.getOrCreate(strainId);
         float strength = MutagenConfig.get().doseStrength * Math.max(0.05F, quality / 100.0F);
         float amount = Math.min(strength, room);
@@ -117,6 +120,7 @@ public final class Mutation {
         player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 200, 0));
         player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 300, 0));
         player.hurt(player.damageSources().magic(), 2.0F);
+        net.krona.mutagen.stability.StabilityLogic.onReversal(player);
 
         Stage after = gene.stage();
         if (after != before) {
@@ -129,6 +133,26 @@ public final class Mutation {
         return true;
     }
 
+    /**
+     * Move a strain's progress to {@code target} without the pain of antimutagen: used by flares and the
+     * setback after a breakdown (0.3). Handles stage changes and a strain that falls to zero.
+     */
+    public static void shift(ServerPlayer player, MutagenData.Gene gene, float target) {
+        MutagenData data = MutagenPlayer.of(player);
+        Stage before = gene.stage();
+        gene.setProgress(target);
+        data.markDirty();
+        Stage after = gene.stage();
+        if (after != before) {
+            onStageChanged(player, gene, before, after);
+        }
+        if (gene.progress() <= 0.0F) {
+            data.remove(gene.strainId());
+            clearAttributes(player);
+            player.displayClientMessage(Component.translatable("mutagen.message.strain_gone"), true);
+        }
+    }
+
     /** Called every tick. The expensive work runs once per second. */
     public static void tick(ServerPlayer player) {
         MutagenData data = MutagenPlayer.of(player);
@@ -139,8 +163,10 @@ public final class Mutation {
         if (!data.isEmpty()) {
             advance(player, data);
             runTraits(player, data);
+            net.krona.mutagen.stability.StabilityLogic.tickFlare(player, data);
             spawnParticles(player, data);
         }
+        net.krona.mutagen.stability.StabilityLogic.tick(player, data);
         refreshAttributes(player, data);
 
         // The network layer decides whether the state changed enough to send.
@@ -150,6 +176,10 @@ public final class Mutation {
 
     private static void advance(ServerPlayer player, MutagenData data) {
         float speed = MutagenConfig.get().transformationSpeed;
+        // The overdose suppressor slows absorption down (0.3).
+        if (net.krona.mutagen.registry.MutagenEffects.has(player, net.krona.mutagen.registry.MutagenEffects.OVERDOSE_SUPPRESSION)) {
+            speed *= net.krona.mutagen.registry.MutagenEffects.OVERDOSE_ABSORPTION;
+        }
         List<MutagenData.Gene> finished = new ArrayList<>();
         MutagenKnowledge knowledge = MutagenKnowledge.get(player.server);
 
@@ -247,6 +277,10 @@ public final class Mutation {
      */
     public static void refreshAttributes(ServerPlayer player, MutagenData data) {
         Map<ResourceLocation, DesiredModifier> desired = new LinkedHashMap<>();
+        // The breakdown suppressor halves what the strain gives, not what it takes (0.3).
+        double gain = net.krona.mutagen.registry.MutagenEffects.has(player,
+                net.krona.mutagen.registry.MutagenEffects.BREAKDOWN_SUPPRESSION)
+                ? net.krona.mutagen.registry.MutagenEffects.BREAKDOWN_STRENGTH : 1.0D;
 
         for (MutagenData.Gene gene : data.genes()) {
             Strain strain = Strains.get(gene.strainId());
@@ -257,13 +291,32 @@ public final class Mutation {
             String strainPath = gene.strainId().getPath();
 
             for (Trait trait : strain.activeTraits(stage)) {
-                trait.attributes(stage, (attribute, amount, operation) -> {
+                Trait.AttributeSink sink = (attribute, amount, operation) -> {
                     ResourceLocation id = modifierId(strainPath, attribute, operation);
                     DesiredModifier current = desired.get(id);
-                    double total = (current == null ? 0.0D : current.amount()) + amount;
+                    double total = (current == null ? 0.0D : current.amount()) + scaledGain(attribute, amount, gain);
                     desired.put(id, new DesiredModifier(attribute, total, operation));
-                });
+                };
+                trait.attributes(stage, sink);
+                trait.liveAttributes(player, stage, sink);
             }
+        }
+
+        // A trait of another strain surfaced by a flare counts like one of the player's own (0.3).
+        Trait flare = net.krona.mutagen.stability.StabilityLogic.flareTrait(data.flare());
+        MutagenData.Gene host = data.primary();
+        if (flare != null && host != null) {
+            flare.attributes(host.stage(), (attribute, amount, operation) -> {
+                ResourceLocation id = modifierId("flare", attribute, operation);
+                DesiredModifier current = desired.get(id);
+                double total = (current == null ? 0.0D : current.amount()) + scaledGain(attribute, amount, gain);
+                desired.put(id, new DesiredModifier(attribute, total, operation));
+            });
+        }
+        // Genetic trauma after a breakdown takes two hearts for a day.
+        if (data.traumatized(player.level().getGameTime())) {
+            desired.put(Mutagen.id("stability/trauma"), new DesiredModifier(Attributes.MAX_HEALTH,
+                    net.krona.mutagen.stability.Stability.TRAUMA_HEALTH, AttributeModifier.Operation.ADD_VALUE));
         }
 
         // Scale the model, hitbox, eye height, and reach with transformation progress (0.3). The adapter
@@ -276,6 +329,12 @@ public final class Mutation {
         });
         applyModifiers(player, desired);
         refreshDimensions(player);
+    }
+
+    /** Scale what an attribute gives the player; lower gravity counts as a gift, higher as a price. */
+    private static double scaledGain(Holder<Attribute> attribute, double amount, double gain) {
+        boolean benefit = attribute.is(Attributes.GRAVITY) ? amount < 0.0D : amount > 0.0D;
+        return benefit ? amount * gain : amount;
     }
 
     /** Refresh the hitbox when the body shape changes. */
@@ -422,7 +481,7 @@ public final class Mutation {
         return false;
     }
 
-    private static void eachTrait(Player player, java.util.function.BiConsumer<Trait, Stage> action) {
+    static void eachTrait(Player player, java.util.function.BiConsumer<Trait, Stage> action) {
         anyTrait(player, (trait, stage) -> {
             action.accept(trait, stage);
             return false;
@@ -437,6 +496,19 @@ public final class Mutation {
     /** Whether the player can pass through cobwebs. */
     public static boolean walksThroughWebs(Player player) {
         return anyTrait(player, Trait::walksThroughWebs);
+    }
+
+    /** Whether the player's footsteps are silent. */
+    public static boolean silentSteps(Player player) {
+        return anyTrait(player, Trait::silentSteps);
+    }
+
+    /** Let the player's traits change an effect before it applies, such as longer potions for a witch. */
+    public static net.minecraft.world.effect.MobEffectInstance modifyEffect(Player player,
+                                                                            net.minecraft.world.effect.MobEffectInstance effect) {
+        net.minecraft.world.effect.MobEffectInstance[] result = {effect};
+        eachTrait(player, (trait, stage) -> result[0] = trait.modifyEffect(result[0], stage));
+        return result[0];
     }
 
     /** Whether powder snow cannot freeze the player. */

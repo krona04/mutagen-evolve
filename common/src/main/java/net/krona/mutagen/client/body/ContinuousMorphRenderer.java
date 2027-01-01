@@ -30,8 +30,8 @@ public final class ContinuousMorphRenderer {
         MorphCuboid.Core[] cores = new MorphCuboid.Core[count];
         for (Strain.Bone bone : Strain.Bone.values()) {
             int i=bone.ordinal();
-            cores[i]=MorphCuboid.core(ContinuousMorph.target(strain,plan,bone).model());
-            source[i]=((ModelPartAccessor)(Object)BodyMorph.bone(model,bone)).mutagen$getCubes().getFirst();
+            cores[i]=ContinuousMorph.core(strain,plan,bone);
+            source[i]=sourceCube(model,bone);
             destination[i]=ContinuousMorph.surface(strain,bone,cores[i]);
         }
         var atlas=InfectionTextures.continuousMorph(player,strain,progress,source,destination);
@@ -40,10 +40,29 @@ public final class ContinuousMorphRenderer {
         return new Mesh(plan, cores, destination, atlas, fur);
     }
 
+    /**
+     * The player's own box for a bone. A resource pack may replace the player model and leave a bone without
+     * boxes of its own; then the plain player model gives the starting shape.
+     */
+    private static ModelPart plainPlayer;
+
+    private static ModelPart.Cube sourceCube(PlayerModel<?> model, Strain.Bone bone) {
+        var cubes=((ModelPartAccessor)(Object)BodyMorph.bone(model,bone)).mutagen$getCubes();
+        if(!cubes.isEmpty()) return cubes.getFirst();
+        if(plainPlayer==null) plainPlayer=MorphPlan.plainLayer(net.minecraft.client.model.geom.ModelLayers.PLAYER);
+        var plain=plainPlayer.getChild(bone.name().toLowerCase(java.util.Locale.ROOT));
+        return ((ModelPartAccessor)(Object)plain).mutagen$getCubes().getFirst();
+    }
+
     public static void render(PlayerModel<?> model, AbstractClientPlayer player, Strain strain, float progress,
                               BodyMorph.Frame frame, PoseStack pose, MultiBufferSource buffers, int light) {
         Mesh mesh = mesh(model, player, strain, progress);
-        if (mesh == null) return;
+        if (mesh != null) draw(mesh, model, player, strain, progress, frame, pose, buffers, light);
+    }
+
+    /** Only the overlay textures need the player; the geometry checks draw bodies without overlays. */
+    private static void draw(Mesh mesh, PlayerModel<?> model, AbstractClientPlayer player, Strain strain, float progress,
+                             BodyMorph.Frame frame, PoseStack pose, MultiBufferSource buffers, int light) {
         MorphPlan plan = mesh.plan();
         MorphCuboid.Core[] cores = mesh.cores();
         var fur = mesh.fur();
@@ -71,7 +90,8 @@ public final class ContinuousMorphRenderer {
                         buffers.getBuffer(RenderType.entityCutoutNoCull(fur)),light);
                 continue;
             }
-            Matrix4f transform=ContinuousMorph.profile(strain).equals("blaze")?orbit(own,t):attachment(cores[parent.ordinal()].box(), parent==Strain.Bone.BODY?carrierShape(strain,model,frame,cores[parent.ordinal()],progress):frame.shape(parent),
+            Matrix4f transform=ContinuousMorph.profile(strain).equals("blaze")?orbit(own,t):attachment(cores[parent.ordinal()].box().rotated(CompactMorph.alignment(ContinuousMorph.profile(strain),parent,cores[parent.ordinal()].box()).conjugate()),
+                    CompactMorph.alignment(ContinuousMorph.profile(strain),parent,cores[parent.ordinal()].box()), parent==Strain.Bone.BODY?carrierShape(strain,model,frame,cores[parent.ordinal()],progress):frame.shape(parent),
                     new Vector3f(pivot[0],pivot[1],pivot[2]),Poses.rotation(current),parentGoal,own,t);
             pose.pushPose();
             pose.mulPose(transform);
@@ -158,9 +178,11 @@ public final class ContinuousMorphRenderer {
                 emit(() -> buffers.getBuffer(type),pose,layerBox,around(target,shape,layerBox),layerCorners,-1,light,-1);
             }
             float features=MorphSequence.window(Infection.overall(progress),0.12F,0.88F);
+            // The goat's hindquarters are wider than a human waist. Let the torso tip over before they show.
+            if(strain.profile().equals("goat") && bone==Strain.Bone.BODY) features=MorphSequence.window(Infection.overall(progress),0.46F,0.95F);
             if(ContinuousMorph.merged(strain,bone)) features=MorphSequence.window(
                     net.krona.mutagen.strain.TransformationProgress.dimensions(ContinuousMorph.profile(strain),progress),0.45F,1);
-            if(!ContinuousMorph.merged(strain,bone) || ContinuousMorph.carrier(strain,bone)) {
+            if(ContinuousMorph.builtIn(strain) && !ContinuousMorph.merged(strain,bone) || ContinuousMorph.carrier(strain,bone)) {
                 Box envelope=bone==Strain.Bone.BODY?carrierShape(strain,model,frame,cores[i],progress):shape;
                 Quaternionf alignment=CompactMorph.alignment(ContinuousMorph.profile(strain),bone,cores[i].box());
                 Box.Fit fit=cores[i].box().rotated(new Quaternionf(alignment).conjugate()).fit(envelope);
@@ -168,7 +190,7 @@ public final class ContinuousMorphRenderer {
                 pose.translate(fit.offset().x/16F,fit.offset().y/16F,fit.offset().z/16F);
                 pose.scale(fit.scale().x,fit.scale().y,fit.scale().z);
                 var planned=ContinuousMorph.target(strain,plan,bone);
-                extras(planned.model(),new Matrix4f(),cores[i],features,pose,buffers,fur,light,planned.hide(),alignment);
+                extras(planned.model(),new Matrix4f(),cores[i],cores,features,pose,buffers,fur,light,planned.hide(),alignment);
                 pose.popPose();
             }
             pose.popPose();
@@ -276,13 +298,13 @@ public final class ContinuousMorphRenderer {
         }
     }
 
-    private static void extras(ModelPart part, Matrix4f path, MorphCuboid.Core core, float growth,
+    private static void extras(ModelPart part, Matrix4f path, MorphCuboid.Core core, MorphCuboid.Core[] cores, float growth,
                                PoseStack pose, MultiBufferSource buffers, net.minecraft.resources.ResourceLocation fur, int light, List<ModelPart> hidden, Quaternionf alignment) {
         if(growth<=0.001F || hidden.contains(part)) return;
         var access=(ModelPartAccessor)(Object)part;
         Matrix4f relative=new Matrix4f().rotate(new Quaternionf(alignment).conjugate()).mul(core.relative().invert()).mul(path);
         for(var cube:access.mutagen$getCubes()) {
-            if(cube==core.cube()) continue;
+            if(java.util.Arrays.stream(cores).anyMatch(other -> other.cube()==cube)) continue;
             Vector3f center=MorphCuboid.bounds(cube).center().div(16);
             relative.transformPosition(center);
             Box box=core.box().rotated(new Quaternionf(alignment).conjugate());
@@ -298,7 +320,7 @@ public final class ContinuousMorphRenderer {
             cube.compile(pose.last(),buffers.getBuffer(RenderType.entityCutoutNoCull(fur)),light,OverlayTexture.NO_OVERLAY,-1);
             pose.popPose();
         }
-        for(var child:access.mutagen$getChildren().values()) extras(child,Poses.apply(new Matrix4f(path),child),core,growth,pose,buffers,fur,light,hidden,alignment);
+        for(var child:access.mutagen$getChildren().values()) extras(child,Poses.apply(new Matrix4f(path),child),core,cores,growth,pose,buffers,fur,light,hidden,alignment);
     }
 
     private static void drawLocal(ModelPart root, PoseStack pose, com.mojang.blaze3d.vertex.VertexConsumer vertices, int light) {

@@ -1,0 +1,162 @@
+{
+  "entity": "minecraft:axolotl",
+  "color": "#E59AC0",
+  "difficulty": 3,
+  "synthesis": {
+    "catalyst": "minecraft:glow_berries",
+    "catalyst_count": 2,
+    "time": 400
+  },
+  "body": {
+    "model_layer": "minecraft:axolotl",
+    "spread": [
+      "head",
+      "body",
+      "right_arm",
+      "left_arm",
+      "right_leg",
+      "left_leg"
+    ],
+    "skin": "color",
+    "parts": [
+      {
+        "part": "body"
+      },
+      {
+        "part": "body/head",
+        "bone": "head"
+      },
+      {
+        "part": "body/right_front_leg",
+        "bone": "right_arm"
+      },
+      {
+        "part": "body/left_front_leg",
+        "bone": "left_arm"
+      },
+      {
+        "part": "body/right_hind_leg",
+        "bone": "right_leg"
+      },
+      {
+        "part": "body/left_hind_leg",
+        "bone": "left_leg"
+      },
+      {
+        "part": "body/tail",
+        "bone": "body",
+        "grow": true
+      }
+    ]
+  },
+  "traits": [
+    {
+      "type": "mutagen:water_effect",
+      "from_stage": "manifestation",
+      "effect": "minecraft:regeneration"
+    },
+    {
+      "type": "mutagen:aquatic_body",
+      "from_stage": "mutation"
+    },
+    {
+      "type": "mutagen:water_effect",
+      "from_stage": "domination",
+      "effect": "minecraft:resistance"
+    },
+    {
+      "type": "mutagen:effect_immunity",
+      "from_stage": "domination",
+      "effects": [
+        "minecraft:poison"
+      ]
+    },
+    {
+      "type": "mutagen:dry_out",
+      "from_stage": "mutation",
+      "grace": 300,
+      "amount": 1
+    },
+    {
+      "type": "mutagen:no_offhand",
+      "from_stage": "domination"
+    },
+    {
+      "type": "mutagen:armor_rejection",
+      "from_stage": "full"
+    }
+  ],
+  "abilities": [
+    {
+      "type": "mutagen:feign_death",
+      "from_stage": "manifestation",
+      "name": "mutagen.ability.axolotl.play_dead",
+      "cooldown": 600,
+      "cost": {
+        "hunger": 2
+      },
+      "radius": 16,
+      "duration": 160
+    },
+    {
+      "type": "mutagen:lunge",
+      "from_stage": "mutation",
+      "name": "mutagen.ability.axolotl.ambush",
+      "cooldown": 200,
+      "cost": {
+        "hunger": 2
+      },
+      "requires": "water",
+      "range": 8,
+      "power": 1.4,
+      "damage": 4
+    },
+    {
+      "type": "mutagen:effect_burst",
+      "from_stage": "full",
+      "name": "mutagen.ability.axolotl.lush",
+      "cooldown": 1400,
+      "cost": {
+        "hunger": 5
+      },
+      "apex": true,
+      "requires": "water",
+      "effects": [
+        "minecraft:regeneration",
+        "minecraft:resistance",
+        "minecraft:dolphins_grace"
+      ],
+      "duration": 300,
+      "amplifier": 1
+    }
+  ],
+  "vision": {
+    "shader": "mutagen:shaders/post/drowned.json",
+    "from_stage": "mutation"
+  },
+  "stability": {
+    "losses": 1.0,
+    "home": "water",
+    "setback": 0,
+    "trauma": false,
+    "breakdown": [
+      {
+        "effect": "minecraft:slowness",
+        "amplifier": 1
+      },
+      {
+        "effect": "minecraft:weakness"
+      }
+    ],
+    "outbursts": [
+      {
+        "type": "jerk",
+        "chance": 0.35
+      },
+      {
+        "type": "ability",
+        "chance": 0.15
+      }
+    ]
+  }
+}

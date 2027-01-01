@@ -102,9 +102,10 @@ nav a { padding-block: .25rem; color: var(--muted); }
 /* What's new */
 .news { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: center; gap: 1.5rem 3rem; padding: clamp(1.3rem, 4vw, 2.6rem); border: 1px solid #4a2c29; border-radius: 1.2rem; background: linear-gradient(120deg, #241311, var(--panel) 62%); }
 .news h2 { font-size: clamp(1.8rem, 3.6vw, 2.7rem); }
-.news ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem; margin: 0; padding: 0; list-style: none; }
+.news ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; margin: 0; padding: 0; list-style: none; }
 .news li a { display: flex; align-items: center; gap: .7rem; height: 100%; padding: .75rem; border: 1px solid var(--line); border-radius: .7rem; background: var(--bg); color: var(--ink); font-weight: 700; line-height: 1.2; text-decoration: none; }
 .news li a:hover { border-color: var(--green); }
+.news li span { min-width: 0; font-size: .92rem; hyphens: auto; overflow-wrap: anywhere; }
 .news img { flex: none; width: 2.5rem; image-rendering: pixelated; }
 
 /* Strain cards */

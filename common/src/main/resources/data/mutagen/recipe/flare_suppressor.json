@@ -1,0 +1,18 @@
+{
+  "type": "mutagen:bio_workbench",
+  "ingredients": [
+    {
+      "item": "mutagen:carrier_fluid"
+    },
+    {
+      "item": "minecraft:packed_ice"
+    },
+    {
+      "item": "minecraft:glowstone_dust"
+    }
+  ],
+  "result": {
+    "id": "mutagen:flare_suppressor",
+    "count": 1
+  }
+}

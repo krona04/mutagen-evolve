@@ -22,6 +22,9 @@ import java.util.WeakHashMap;
 public final class ContinuousMorph {
     private static final Map<Strain, Boolean> GENERIC = new WeakHashMap<>();
 
+    /** How far a shulker's lid stands out over its base, in model pixels. */
+    private static final float LID = 0.12F;
+
     private ContinuousMorph() {}
 
     public static boolean supports(Strain strain) {
@@ -35,7 +38,7 @@ public final class ContinuousMorph {
         if (!strain.id().getNamespace().equals("mutagen")) return false;
         return switch(strain.profile()) {
             case "wolf", "cat", "zombie", "drowned", "skeleton", "piglin", "enderman", "creeper",
-                    "bee", "guardian", "phantom", "blaze" -> true;
+                    "bee", "guardian", "phantom", "blaze", "fox", "goat", "axolotl" -> true;
             default -> false;
         };
     }
@@ -53,7 +56,7 @@ public final class ContinuousMorph {
             for (Strain.Bone bone : Strain.Bone.values()) {
                 MorphPlan.Target target = target(strain, plan, bone);
                 if (target == null) return false;
-                MorphCuboid.core(target.model());
+                core(strain, plan, bone);
             }
             return true;
         } catch (RuntimeException e) {
@@ -70,7 +73,12 @@ public final class ContinuousMorph {
         float t=builtIn(strain)
                 ? net.krona.mutagen.strain.TransformationProgress.dimensions(strain.profile(),progress)
                 : customPhase(strain,bone,progress);
-        return reshapeBox(part,core,rootGoal,surface(strain,bone,core).box(),t,progress);
+        Box destination=surface(strain,bone,core).box();
+        // The lid's sides lie in the same planes as the base's. Keep it a little wider, or they flicker.
+        if(strain.profile().equals("shulker") && bone!=Strain.Bone.RIGHT_LEG && bone!=Strain.Bone.LEFT_LEG)
+            destination=new Box(destination.minX()-LID,destination.minY(),destination.minZ()-LID,
+                    destination.maxX()+LID,destination.maxY(),destination.maxZ()+LID);
+        return reshapeBox(part,core,rootGoal,destination,t,progress);
     }
 
     /**
@@ -78,8 +86,9 @@ public final class ContinuousMorph {
      * full form.
      */
     public static float customPhase(Strain strain, Strain.Bone bone, float progress) {
-        // A slime sinks into its cube as one mass. Staggered bones would tear it into slices.
-        if (strain.profile().equals("slime")) return MorphSequence.window(Infection.overall(progress), 0.10F, 1);
+        // A slime sinks into its cube as one mass, and a shulker into its shell. Staggered bones would tear
+        // them into slices. A witch keeps the human skeleton, so her crossing arms have to meet.
+        if (strain.profile().equals("slime") || strain.profile().equals("shulker") || strain.profile().equals("witch")) return MorphSequence.window(Infection.overall(progress), 0.10F, 1);
         return MorphSequence.window(Infection.overall(progress), 0.04F + 0.06F * strain.spreadIndex(bone), 1);
     }
 
@@ -137,14 +146,48 @@ public final class ContinuousMorph {
         return null;
     }
 
+    /** The box of the creature part that a bone turns into. */
+    public static MorphCuboid.Core core(Strain strain, MorphPlan plan, Strain.Bone bone) {
+        MorphPlan.Target target=target(strain,plan,bone);
+        if(!builtIn(strain) && target.part().bone()==bone && (bone==Strain.Bone.RIGHT_ARM || bone==Strain.Bone.LEFT_ARM)) {
+            MorphCuboid.Core half=MorphCuboid.half(target.model(),bone==Strain.Bone.RIGHT_ARM);
+            if(half!=null) return half;
+        }
+        return MorphCuboid.core(target.model());
+    }
+
+    /**
+     * Whether a transparent pixel of the creature's texture is already a hole. A skeleton's ribs open together
+     * with the skin. An axolotl's legs are flat sheets with little painted on them: on a limb that is still
+     * thick they would leave a wire frame, so new bodies stay solid and open at the very end.
+     */
+    public static boolean opens(Strain strain, Strain.Bone bone, float progress, InfectionMask mask, float u, float v) {
+        boolean shell=strain.profile().equals("shulker");
+        if(merged(strain,bone) && !shell) return false;
+        if(builtIn(strain) && !JointMorph.supports(strain)) return true;
+        float open=MorphSequence.window(Infection.overall(progress),0.84F,1);
+        return open>=1 || PixelMorph.colour(0,1,mask,u,v,open)==1;
+    }
+
     public static boolean merged(Strain strain, Strain.Bone bone) {
         if(!builtIn(strain)) return sharers(strain,bone).size()>1;
         return strain.body().absorb().contains(bone)
                 || bone==Strain.Bone.BODY && !strain.body().absorb().isEmpty();
     }
 
-    /** Bones that transform into the same creature part, in bone order. */
+    /** Bones that transform into the same box of the creature, in bone order. */
     public static List<Strain.Bone> sharers(Strain strain, Strain.Bone bone) {
+        MorphPlan plan=MorphPlan.of(strain);
+        List<Strain.Bone> result=new ArrayList<>(samePart(strain,bone));
+        if(result.size()>1) {
+            MorphCuboid.Core own=core(strain,plan,bone);
+            result.removeIf(other -> core(strain,plan,other).cube()!=own.cube());
+        }
+        return result;
+    }
+
+    /** Bones that transform into the same creature part, in bone order. Crossed arms share a part, not a box. */
+    private static List<Strain.Bone> samePart(Strain strain, Strain.Bone bone) {
         MorphPlan plan=MorphPlan.of(strain);
         MorphPlan.Target own=target(strain,plan,bone);
         List<Strain.Bone> result=new ArrayList<>();
@@ -162,7 +205,7 @@ public final class ContinuousMorph {
      */
     public static boolean carrier(Strain strain, Strain.Bone bone) {
         if(builtIn(strain)) return bone==Strain.Bone.BODY;
-        List<Strain.Bone> group=sharers(strain,bone);
+        List<Strain.Bone> group=samePart(strain,bone);
         return group.contains(Strain.Bone.BODY) ? bone==Strain.Bone.BODY : !group.isEmpty() && group.getFirst()==bone;
     }
 
@@ -179,7 +222,6 @@ public final class ContinuousMorph {
             return whole.equals(core.box())?surface:stretch(surface,core.box(),whole);
         }
         MorphCuboid.Surface surface = MorphCuboid.surface(core.cube(),partition(core.box(),bone,strain.body().absorb().size()));
-        if (!strain.profile().equals("phantom") || bone!=Strain.Bone.RIGHT_ARM && bone!=Strain.Bone.LEFT_ARM) return surface;
         return MorphCuboid.rotate(surface,CompactMorph.alignment(strain.profile(),bone,core.box()).conjugate());
     }
 

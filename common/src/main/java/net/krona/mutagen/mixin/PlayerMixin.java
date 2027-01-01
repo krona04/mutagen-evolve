@@ -37,6 +37,10 @@ public abstract class PlayerMixin implements MutagenPlayer {
 
     @Inject(method = "travel", at = @At("HEAD"), cancellable = true)
     private void mutagen$creatureTravel(net.minecraft.world.phys.Vec3 input, CallbackInfo ci) {
+        if (net.krona.mutagen.mutation.BlockBody.travel((Player)(Object)this, input)) {
+            ci.cancel();
+            return;
+        }
         net.krona.mutagen.mutation.CreatureLocomotion.beforeTravel((Player)(Object)this, input);
         if (net.krona.mutagen.mutation.CreatureLocomotion.swim((Player)(Object)this, input)) ci.cancel();
     }

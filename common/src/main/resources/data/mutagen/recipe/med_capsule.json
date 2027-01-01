@@ -1,0 +1,27 @@
+{
+  "type": "mutagen:bio_workbench",
+  "ingredients": [
+    {
+      "ingredient": {
+        "item": "minecraft:iron_ingot"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:glass"
+      },
+      "count": 3
+    },
+    {
+      "tag": "minecraft:beds"
+    },
+    {
+      "item": "minecraft:ghast_tear"
+    }
+  ],
+  "result": {
+    "id": "mutagen:med_capsule",
+    "count": 1
+  }
+}

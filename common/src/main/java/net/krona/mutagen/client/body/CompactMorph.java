@@ -21,6 +21,9 @@ public final class CompactMorph {
     public static float fuse(float progress) { return net.krona.mutagen.strain.TransformationProgress.compactFuse(progress); }
 
     public static Quaternionf alignment(String strain, Strain.Bone bone, Box core) {
+        // The long torso of these lies along Z without a turn of its own. Tip the human torso onto it.
+        if((strain.equals("goat") || strain.equals("axolotl")) && bone==Strain.Bone.BODY)
+            return new Quaternionf().rotationX((float)Math.PI/2);
         if(!strain.equals("phantom") || bone!=Strain.Bone.RIGHT_ARM && bone!=Strain.Bone.LEFT_ARM) return new Quaternionf();
         if(core.size().x < core.size().y*1.4F) return new Quaternionf();
         return new Quaternionf().rotationZ(Math.abs(core.maxX())>=Math.abs(core.minX())

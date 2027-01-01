@@ -1,0 +1,170 @@
+{
+  "entity": "minecraft:witch",
+  "color": "#5E3B6E",
+  "difficulty": 4,
+  "synthesis": {
+    "catalyst": "minecraft:glowstone_dust",
+    "catalyst_count": 3,
+    "time": 500
+  },
+  "body": {
+    "model_layer": "minecraft:witch",
+    "spread": [
+      "head",
+      "body",
+      "right_arm",
+      "left_arm",
+      "right_leg",
+      "left_leg"
+    ],
+    "skin": "color",
+    "parts": [
+      {
+        "part": "head"
+      },
+      {
+        "part": "body"
+      },
+      {
+        "part": "arms",
+        "bone": "right_arm"
+      },
+      {
+        "part": "arms",
+        "bone": "left_arm"
+      },
+      {
+        "part": "right_leg"
+      },
+      {
+        "part": "left_leg"
+      }
+    ]
+  },
+  "traits": [
+    {
+      "type": "mutagen:effect_potency",
+      "from_stage": "manifestation",
+      "factor": 1.5
+    },
+    {
+      "type": "mutagen:damage_factor",
+      "from_stage": "manifestation",
+      "damage_type": "#minecraft:witch_resistant_to",
+      "factor": 0.5
+    },
+    {
+      "type": "mutagen:effect_immunity",
+      "from_stage": "mutation",
+      "effects": [
+        "minecraft:poison"
+      ]
+    },
+    {
+      "type": "mutagen:damage_factor",
+      "from_stage": "domination",
+      "damage_type": "#minecraft:witch_resistant_to",
+      "factor": 0.3
+    },
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "mutation",
+      "attribute": "minecraft:generic.max_health",
+      "amount": -4
+    },
+    {
+      "type": "mutagen:attribute",
+      "from_stage": "domination",
+      "attribute": "minecraft:generic.max_health",
+      "amount": -2
+    },
+    {
+      "type": "mutagen:damage_factor",
+      "from_stage": "domination",
+      "damage_type": "#minecraft:is_explosion",
+      "factor": 1.3
+    }
+  ],
+  "abilities": [
+    {
+      "type": "mutagen:hex",
+      "from_stage": "manifestation",
+      "name": "mutagen.ability.witch.splash",
+      "cooldown": 240,
+      "cost": {
+        "hunger": 2
+      },
+      "range": 10,
+      "effects": [
+        "minecraft:weakness",
+        "minecraft:slowness"
+      ],
+      "duration": 160,
+      "particle": "minecraft:witch"
+    },
+    {
+      "type": "mutagen:effect_burst",
+      "from_stage": "mutation",
+      "name": "mutagen.ability.witch.brew",
+      "cooldown": 600,
+      "cost": {
+        "hunger": 3
+      },
+      "effects": [
+        "minecraft:regeneration",
+        "minecraft:fire_resistance",
+        "minecraft:speed"
+      ],
+      "duration": 200
+    },
+    {
+      "type": "mutagen:hex",
+      "from_stage": "full",
+      "name": "mutagen.ability.witch.cauldron",
+      "cooldown": 1300,
+      "cost": {
+        "hunger": 5
+      },
+      "apex": true,
+      "radius": 6,
+      "effects": [
+        "minecraft:poison",
+        "minecraft:weakness",
+        "minecraft:slowness"
+      ],
+      "duration": 160,
+      "amplifier": 1,
+      "particle": "minecraft:witch"
+    }
+  ],
+  "stability": {
+    "losses": 0.6,
+    "recovery": 1.2,
+    "home": "dark",
+    "breakdown": [
+      {
+        "effect": "minecraft:weakness"
+      }
+    ],
+    "outbursts": [
+      {
+        "type": "aura",
+        "chance": 0.3,
+        "radius": 4,
+        "effect": "minecraft:poison",
+        "seconds": 5
+      },
+      {
+        "type": "aura",
+        "chance": 0.2,
+        "radius": 4,
+        "effect": "minecraft:slowness",
+        "seconds": 6
+      },
+      {
+        "type": "ability",
+        "chance": 0.3
+      }
+    ]
+  }
+}

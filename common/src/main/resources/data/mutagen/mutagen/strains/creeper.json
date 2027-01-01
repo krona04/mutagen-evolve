@@ -153,5 +153,28 @@
   "vision": {
     "shader": "minecraft:shaders/post/creeper.json",
     "from_stage": "manifestation"
+  },
+  "stability": {
+    "losses": 1.4,
+    "breakdown": [
+      {
+        "effect": "minecraft:speed",
+        "amplifier": 1
+      }
+    ],
+    "outbursts": [
+      {
+        "type": "detonate",
+        "chance": 0.12,
+        "radius": 4,
+        "power": 1.0,
+        "damage": 8
+      },
+      {
+        "type": "jerk",
+        "chance": 0.3,
+        "power": 0.8
+      }
+    ]
   }
 }

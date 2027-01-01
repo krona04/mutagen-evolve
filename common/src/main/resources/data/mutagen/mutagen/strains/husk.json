@@ -172,5 +172,34 @@
   "vision": {
     "shader": "mutagen:shaders/post/zombie.json",
     "from_stage": "manifestation"
+  },
+  "stability": {
+    "losses": 0.95,
+    "breakdown": [
+      {
+        "effect": "minecraft:hunger",
+        "amplifier": 2
+      }
+    ],
+    "outbursts": [
+      {
+        "type": "hunger",
+        "chance": 0.6,
+        "power": 1.5
+      },
+      {
+        "type": "lunge",
+        "chance": 0.3,
+        "radius": 8,
+        "damage": 3
+      },
+      {
+        "type": "aura",
+        "chance": 0.2,
+        "radius": 4,
+        "effect": "minecraft:hunger",
+        "seconds": 8
+      }
+    ]
   }
 }

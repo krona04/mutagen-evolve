@@ -71,7 +71,8 @@
 }
 
 /* Strains */
-.strain-toc { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .5rem; }
+.strain-toc { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .5rem; }
+.strain-toc span { min-width: 0; font-size: .88rem; hyphens: auto; overflow-wrap: anywhere; }
 .strain-toc a { display: flex; align-items: center; gap: .6rem; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--panel); color: var(--ink); font-size: .93rem; font-weight: 650; line-height: 1.2; text-decoration: none; }
 .strain-toc a:hover { border-color: var(--accent); }
 .strain-toc img { flex: none; width: 1.9rem; image-rendering: pixelated; }

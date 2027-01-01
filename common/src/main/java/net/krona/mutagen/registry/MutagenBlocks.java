@@ -7,12 +7,15 @@ import net.krona.mutagen.Mutagen;
 import net.krona.mutagen.block.BioWorkbenchBlock;
 import net.krona.mutagen.block.CentrifugeBlock;
 import net.krona.mutagen.block.CentrifugeBlockEntity;
+import net.krona.mutagen.block.MedCapsuleBlock;
+import net.krona.mutagen.block.MedCapsuleBlockEntity;
 import net.krona.mutagen.block.SequencerBlock;
 import net.krona.mutagen.block.SequencerBlockEntity;
 import net.krona.mutagen.block.SynthesizerBlock;
 import net.krona.mutagen.block.SynthesizerBlockEntity;
 import net.krona.mutagen.menu.BioWorkbenchMenu;
 import net.krona.mutagen.menu.CentrifugeMenu;
+import net.krona.mutagen.menu.MedCapsuleMenu;
 import net.krona.mutagen.menu.SequencerMenu;
 import net.krona.mutagen.menu.SynthesizerMenu;
 import net.minecraft.core.registries.Registries;
@@ -48,6 +51,9 @@ public final class MutagenBlocks {
             () -> new SynthesizerBlock(labProperties()));
     public static final RegistrySupplier<Block> SEQUENCER = BLOCKS.register("sequencer",
             () -> new SequencerBlock(labProperties().lightLevel(state -> state.getValue(SequencerBlock.LIT) ? 7 : 0)));
+    public static final RegistrySupplier<Block> MED_CAPSULE = BLOCKS.register("med_capsule",
+            () -> new MedCapsuleBlock(labProperties()
+                    .lightLevel(state -> state.getValue(MedCapsuleBlock.LIT) ? 10 : 3)));
 
     public static final RegistrySupplier<Item> BIO_WORKBENCH_ITEM = MutagenItems.ITEMS.register("bio_workbench",
             () -> new BlockItem(BIO_WORKBENCH.get(), new Item.Properties()));
@@ -57,6 +63,8 @@ public final class MutagenBlocks {
             () -> new BlockItem(SYNTHESIZER.get(), new Item.Properties()));
     public static final RegistrySupplier<Item> SEQUENCER_ITEM = MutagenItems.ITEMS.register("sequencer",
             () -> new BlockItem(SEQUENCER.get(), new Item.Properties()));
+    public static final RegistrySupplier<Item> MED_CAPSULE_ITEM = MutagenItems.ITEMS.register("med_capsule",
+            () -> new BlockItem(MED_CAPSULE.get(), new Item.Properties()));
 
     public static final RegistrySupplier<BlockEntityType<CentrifugeBlockEntity>> CENTRIFUGE_ENTITY =
             BLOCK_ENTITIES.register("centrifuge", () -> BlockEntityType.Builder
@@ -70,6 +78,10 @@ public final class MutagenBlocks {
             BLOCK_ENTITIES.register("sequencer", () -> BlockEntityType.Builder
                     .of(SequencerBlockEntity::new, SEQUENCER.get())
                     .build(null));
+    public static final RegistrySupplier<BlockEntityType<MedCapsuleBlockEntity>> MED_CAPSULE_ENTITY =
+            BLOCK_ENTITIES.register("med_capsule", () -> BlockEntityType.Builder
+                    .of(MedCapsuleBlockEntity::new, MED_CAPSULE.get())
+                    .build(null));
 
     public static final RegistrySupplier<MenuType<CentrifugeMenu>> CENTRIFUGE_MENU =
             MENUS.register("centrifuge", () -> MenuRegistry.of(CentrifugeMenu::new));
@@ -79,6 +91,8 @@ public final class MutagenBlocks {
             MENUS.register("sequencer", () -> MenuRegistry.of(SequencerMenu::new));
     public static final RegistrySupplier<MenuType<BioWorkbenchMenu>> BIO_WORKBENCH_MENU =
             MENUS.register("bio_workbench", () -> MenuRegistry.of(BioWorkbenchMenu::new));
+    public static final RegistrySupplier<MenuType<MedCapsuleMenu>> MED_CAPSULE_MENU =
+            MENUS.register("med_capsule", () -> MenuRegistry.of(MedCapsuleMenu::new));
 
     private MutagenBlocks() {
     }

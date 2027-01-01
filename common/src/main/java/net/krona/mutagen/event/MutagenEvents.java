@@ -39,6 +39,7 @@ public final class MutagenEvents {
                 Flight.tick(serverPlayer);
                 net.krona.mutagen.mutation.AquaticAdaptation.tick(serverPlayer);
                 net.krona.mutagen.ability.LungeAttack.tick(serverPlayer);
+                net.krona.mutagen.mutation.BlockBody.tick(serverPlayer);
             }
         });
 
@@ -102,25 +103,40 @@ public final class MutagenEvents {
             Mutation.refreshAttributes(player, MutagenPlayer.of(player));
             MutagenNetwork.syncPlayer(player);
             AbilityUse.syncCooldowns(player);
+            if (MutagenPlayer.of(player).anchor() != null) {
+                MutagenNetwork.syncAnchor(player);
+            }
+            net.krona.mutagen.stability.StabilityLogic.sync(player, MutagenPlayer.of(player), true);
         });
 
-        PlayerEvent.PLAYER_QUIT.register(MutagenNetwork::forget);
+        PlayerEvent.PLAYER_QUIT.register(player -> {
+            MutagenNetwork.forget(player);
+            net.krona.mutagen.stability.StabilityLogic.forget(player);
+        });
 
         // Copy the genome when the player respawns so death preserves the strain.
         PlayerEvent.PLAYER_CLONE.register((oldPlayer, newPlayer, wonGame) -> {
             MutagenData from = MutagenPlayer.of(oldPlayer);
             MutagenData to = MutagenPlayer.of(newPlayer);
             to.copyFrom(from);
+            // Death in form costs stability (0.3); returning from the End is not a death.
+            if (!wonGame) {
+                net.krona.mutagen.stability.StabilityLogic.onDeath(newPlayer, to);
+            }
         });
 
         PlayerEvent.PLAYER_RESPAWN.register((player, conqueredEnd, removalReason) -> {
             Mutation.refreshAttributes(player, MutagenPlayer.of(player));
             MutagenNetwork.syncPlayer(player);
+            net.krona.mutagen.stability.StabilityLogic.sync(player, MutagenPlayer.of(player), true);
         });
 
         // Resync after changing dimensions because the client recreates the player and loses its copy of
         // the state.
-        PlayerEvent.CHANGE_DIMENSION.register((player, from, to) -> MutagenNetwork.syncPlayer(player));
+        PlayerEvent.CHANGE_DIMENSION.register((player, from, to) -> {
+            MutagenNetwork.syncPlayer(player);
+            net.krona.mutagen.stability.StabilityLogic.sync(player, MutagenPlayer.of(player), true);
+        });
 
         // Increase arrow damage for the skeleton strain.
         EntityEvent.ADD.register((entity, level) -> {

@@ -59,6 +59,8 @@ public final class MutagenClient {
         ClientGuiEvent.RENDER_HUD.register(MutagenHud::render);
         ClientGuiEvent.RENDER_CONTAINER_FOREGROUND.register(LockedSlots::renderContainer);
         ClientTickEvent.CLIENT_POST.register(MutagenClient::tick);
+        // Forget the last world's stability so the next one does not start mid-breakdown.
+        dev.architectury.event.events.client.ClientPlayerEvent.CLIENT_PLAYER_QUIT.register(player -> ClientStability.reset());
         DevShots.init();
         ReloadListenerRegistry.register(PackType.CLIENT_RESOURCES,
                 (ResourceManagerReloadListener) manager -> InfectionTextures.reset());
@@ -66,6 +68,7 @@ public final class MutagenClient {
 
     private static void tick(Minecraft minecraft) {
         MutagenClientState.tick();
+        ClientStability.tick(minecraft);
         InfectionTextures.tick();
         LockedSlots.tick(minecraft);
         while (GENE_TREE_KEY.consumeClick()) {
@@ -105,6 +108,8 @@ public final class MutagenClient {
         MenuRegistry.registerScreenFactory(MutagenBlocks.CENTRIFUGE_MENU.get(), CentrifugeScreen::new);
         MenuRegistry.registerScreenFactory(MutagenBlocks.SYNTHESIZER_MENU.get(), SynthesizerScreen::new);
         MenuRegistry.registerScreenFactory(MutagenBlocks.SEQUENCER_MENU.get(), SequencerScreen::new);
+        MenuRegistry.registerScreenFactory(MutagenBlocks.MED_CAPSULE_MENU.get(),
+                net.krona.mutagen.client.screen.MedCapsuleScreen::new);
         MenuRegistry.registerScreenFactory(MutagenBlocks.BIO_WORKBENCH_MENU.get(), BioWorkbenchScreen::new);
     }
 }

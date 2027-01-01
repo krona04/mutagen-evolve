@@ -26,6 +26,13 @@ tasks.register('verifyGameplay', JavaExec) {
     workingDir = rootProject.projectDir
 }
 
+tasks.register('verifyStability', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'StabilityCheck'
+    workingDir = rootProject.projectDir
+}
+
 tasks.register('verifyConfig', JavaExec) {
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
@@ -37,4 +44,27 @@ tasks.register('verifyCreatureMotion', JavaExec) {
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'MotionAndCollisionCheck'
+}
+
+// Draws contact sheets of transformations without a client: gradlew :common:morphSheet --args="<folder> fox goat"
+tasks.register('morphSheet', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    workingDir = rootProject.projectDir
+    mainClass = 'MorphSheet'
+}
+
+tasks.register('verifyStrainMorph', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    workingDir = rootProject.projectDir
+    mainClass = 'StrainMorphCheck'
+}
+
+// Website pictures: gradlew :common:morphSite --args="<folder> wide/kai fox goat"
+tasks.register('morphSite', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    workingDir = rootProject.projectDir
+    mainClass = 'MorphSite'
 }

@@ -10,7 +10,8 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * The human body goes down on all fours as one jointed skeleton: wolf, cat, creeper and both spiders.
+ * The human body goes down on all fours as one jointed skeleton: wolf, cat, fox, goat, axolotl,
+ * creeper and both spiders.
  * <p>
  * The torso tips over its hips. The neck, shoulders and hips are points on the torso's surface that slide from
  * their human place to the creature's, so no joint opens however far the torso has tipped. Limbs keep their feet
@@ -24,7 +25,7 @@ public final class JointMorph {
 
     public static boolean supports(String profile) {
         return switch (profile) {
-            case "wolf", "cat", "creeper", "spider", "cave_spider" -> true;
+            case "wolf", "cat", "fox", "goat", "axolotl", "creeper", "spider", "cave_spider" -> true;
             default -> false;
         };
     }
@@ -154,8 +155,8 @@ public final class JointMorph {
             float weight = (arm ? MorphSequence.window(t, 0.25F, 0.65F) : MorphSequence.window(t, 0, 0.25F))
                     * (1 - MorphSequence.window(t, 0.88F, 1));
             if (weight <= 0) return shape;
-            // The spider's legs spread sideways; the others stand straight.
-            float down = profile.endsWith("spider")
+            // The legs of a spider and an axolotl spread sideways; the others stand straight.
+            float down = profile.endsWith("spider") || profile.equals("axolotl")
                     ? new Quaternionf().slerp(creature.rotation, t).transform(new Vector3f(0, 1, 0)).y : 1;
             // A nearly level leg cannot reach the ground by growing longer.
             weight *= MorphSequence.window(down, 0.25F, 0.55F);

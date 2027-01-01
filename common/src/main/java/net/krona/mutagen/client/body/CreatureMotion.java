@@ -68,6 +68,9 @@ public final class CreatureMotion {
             walk.mutagen$setSpeed(state.walkSpeed);
             walk.mutagen$setSpeedOld(state.walkSpeedOld);
         }
+        if (dummy instanceof net.minecraft.world.entity.monster.Shulker shulker) {
+            ShellMotion.apply(player, shulker);
+        }
         if (dummy instanceof net.minecraft.world.entity.monster.Slime slime) {
             slime.squish = state.squish;
             slime.oSquish = state.squishOld;

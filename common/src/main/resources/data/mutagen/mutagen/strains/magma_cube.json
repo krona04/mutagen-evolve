@@ -191,5 +191,31 @@
   "vision": {
     "shader": "mutagen:shaders/post/magma_cube.json",
     "from_stage": "manifestation"
+  },
+  "stability": {
+    "losses": 1.1,
+    "home": "nether",
+    "breakdown": [
+      {
+        "effect": "minecraft:jump_boost",
+        "amplifier": 2
+      },
+      {
+        "effect": "minecraft:strength"
+      }
+    ],
+    "outbursts": [
+      {
+        "type": "bounce",
+        "chance": 0.45,
+        "power": 1.1
+      },
+      {
+        "type": "ignite",
+        "chance": 0.25,
+        "radius": 3,
+        "seconds": 3
+      }
+    ]
   }
 }

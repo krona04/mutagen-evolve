@@ -50,6 +50,18 @@ public final class AbilityUse {
             return;
         }
 
+        // During a breakdown the creature, not the player, decides; in critical condition the body may
+        // answer with the wrong ability (0.3).
+        if (net.krona.mutagen.stability.StabilityLogic.inBreakdown(player)) {
+            player.displayClientMessage(Component.translatable("mutagen.stability.no_control")
+                    .withStyle(ChatFormatting.RED), true);
+            return;
+        }
+        if (abilities.size() > 1 && net.krona.mutagen.stability.StabilityLogic.misfires(player)) {
+            index = (index + 1 + player.getRandom().nextInt(abilities.size() - 1)) % abilities.size();
+            player.displayClientMessage(Component.translatable("mutagen.stability.misfire")
+                    .withStyle(ChatFormatting.GOLD), true);
+        }
         Ability ability = abilities.get(index);
         Stage stage = gene.stage();
 
@@ -64,11 +76,47 @@ public final class AbilityUse {
         }
 
         pay(player, ability.cost());
-        long ready = player.level().getGameTime() + ability.cooldown();
+        int cooldown = net.krona.mutagen.stability.StabilityLogic.cooldown(player, ability.cooldown());
+        long ready = player.level().getGameTime() + cooldown;
         // Timers live in the player's save, keyed by strain and index: the same index can mean different
         // abilities on different strains.
-        MutagenPlayer.of(player).putCooldown(new MutagenData.Cooldown(strain.id(), index, ready, ability.cooldown()));
-        MutagenNetwork.sendAbilityUsed(player, new AbilityUsedPayload(strain.id(), index, ready, ability.cooldown()));
+        MutagenPlayer.of(player).putCooldown(new MutagenData.Cooldown(strain.id(), index, ready, cooldown));
+        MutagenNetwork.sendAbilityUsed(player, new AbilityUsedPayload(strain.id(), index, ready, cooldown));
+    }
+
+    /**
+     * Fire a random ability the body has unlocked, without the player's will and without paying for it:
+     * flares and breakdowns (0.3). Respects the stage, the environment and the cooldown, so an involuntary
+     * strike still uses up the ability.
+     */
+    public static boolean involuntary(ServerPlayer player, net.minecraft.util.RandomSource random) {
+        MutagenData.Gene gene = MutagenPlayer.of(player).primary();
+        Strain strain = gene == null ? null : Strains.get(gene.strainId());
+        if (strain == null) {
+            return false;
+        }
+        Stage stage = gene.stage();
+        java.util.List<Integer> ready = new java.util.ArrayList<>();
+        for (int i = 0; i < strain.abilities().size(); i++) {
+            Ability ability = strain.abilities().get(i);
+            if (!ability.apex() && stage.atLeast(ability.minStage()) && ability.requirement().test(player)
+                    && remaining(player, strain, i) <= 0) {
+                ready.add(i);
+            }
+        }
+        if (ready.isEmpty()) {
+            return false;
+        }
+        int index = ready.get(random.nextInt(ready.size()));
+        Ability ability = strain.abilities().get(index);
+        if (!ability.activate(player, stage)) {
+            return false;
+        }
+        int cooldown = net.krona.mutagen.stability.StabilityLogic.cooldown(player, ability.cooldown());
+        long when = player.level().getGameTime() + cooldown;
+        MutagenPlayer.of(player).putCooldown(new MutagenData.Cooldown(strain.id(), index, when, cooldown));
+        MutagenNetwork.sendAbilityUsed(player, new AbilityUsedPayload(strain.id(), index, when, cooldown));
+        return true;
     }
 
     /**

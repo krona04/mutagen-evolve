@@ -39,7 +39,7 @@ public final class MorphSequence {
         if (!strain.id().getNamespace().equals("mutagen")) return false;
         return switch (strain.profile()) {
             case "zombie", "drowned", "skeleton", "piglin", "enderman", "creeper", "wolf", "cat",
-                    "phantom", "bee", "guardian", "blaze" -> true;
+                    "phantom", "bee", "guardian", "blaze", "fox", "goat", "axolotl" -> true;
             default -> false;
         };
     }
@@ -97,7 +97,7 @@ public final class MorphSequence {
             case "bee" -> window(p, part.contains("wing") ? 0.20F : 0.55F, part.contains("wing") ? 0.70F : 0.95F);
             case "guardian" -> window(p, 0.40F, 0.90F);
             case "phantom" -> window(p, 0.40F, 0.90F);
-            case "wolf", "cat" -> window(p, part.contains("tail") ? 0.08F : 0.24F, 0.76F);
+            case "wolf", "cat", "fox", "axolotl" -> window(p, part.contains("tail") ? 0.08F : 0.24F, 0.76F);
             case "blaze" -> window(p, 0.08F + (index % 3) * 0.06F, 0.68F);
             default -> window(p, 0.18F, 0.90F);
         };

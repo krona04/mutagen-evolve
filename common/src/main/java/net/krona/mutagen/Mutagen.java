@@ -7,6 +7,7 @@ import net.krona.mutagen.event.MutagenEvents;
 import net.krona.mutagen.network.MutagenNetwork;
 import net.krona.mutagen.registry.MutagenBlocks;
 import net.krona.mutagen.registry.MutagenComponents;
+import net.krona.mutagen.registry.MutagenEffects;
 import net.krona.mutagen.registry.MutagenItems;
 import net.krona.mutagen.registry.MutagenRecipes;
 import net.krona.mutagen.strain.StrainLoader;
@@ -30,6 +31,7 @@ public final class Mutagen {
         MutagenComponents.register();
         // Register blocks first because block items reference them during creation.
         MutagenBlocks.register();
+        MutagenEffects.register();
         MutagenItems.register();
         MutagenRecipes.register();
 

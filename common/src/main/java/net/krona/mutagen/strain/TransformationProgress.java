@@ -17,9 +17,10 @@ public final class TransformationProgress {
             case "bee", "guardian" -> 0.30F;
             case "spider", "cave_spider" -> 0.34F;
             case "phantom" -> 0.30F;
-            case "wolf" -> 0.24F;
-            case "cat" -> 0.18F;
+            case "wolf", "goat" -> 0.24F;
+            case "cat", "fox", "axolotl" -> 0.18F;
             case "slime", "magma_cube" -> 0.15F;
+            case "shulker", "witch" -> 0.10F;
             case "creeper" -> 0.12F;
             case "zombie" -> 0.34F;
             case "drowned" -> 0.32F;
@@ -47,7 +48,8 @@ public final class TransformationProgress {
     public static float poseOverride(String strain, float progress) {
         return switch (strain) {
             case "guardian", "bee", "phantom" -> compactPrepare(progress);
-            case "wolf", "cat", "spider", "cave_spider", "creeper", "blaze", "slime", "magma_cube" -> dimensions(strain, progress);
+            case "wolf", "cat", "fox", "goat", "axolotl", "spider", "cave_spider", "creeper", "blaze", "slime",
+                    "magma_cube", "shulker" -> dimensions(strain, progress);
             default -> 0.0F;
         };
     }

@@ -138,5 +138,32 @@
   "vision": {
     "shader": "mutagen:shaders/post/piglin.json",
     "from_stage": "manifestation"
+  },
+  "stability": {
+    "losses": 1.0,
+    "home": "nether",
+    "breakdown": [
+      {
+        "effect": "minecraft:strength"
+      }
+    ],
+    "outbursts": [
+      {
+        "type": "lunge",
+        "chance": 0.35,
+        "radius": 8,
+        "damage": 4
+      },
+      {
+        "type": "pulse",
+        "chance": 0.2,
+        "radius": 3,
+        "damage": 3
+      },
+      {
+        "type": "ability",
+        "chance": 0.15
+      }
+    ]
   }
 }

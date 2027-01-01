@@ -30,10 +30,36 @@ public abstract class LivingEntityMixin {
                 && net.krona.mutagen.mutation.AquaticAdaptation.dependent(player)
                 && !net.krona.mutagen.mutation.AquaticAdaptation.wet(player)) cir.setReturnValue(air);
     }
+
+    /** Nothing shoves a settled block body (0.3). */
+    @Inject(method = "isPushable", at = @At("HEAD"), cancellable = true)
+    private void mutagen$notPushable(CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Player player && net.krona.mutagen.mutation.BlockBody.settled(player)) {
+            cir.setReturnValue(false);
+        }
+    }
+
+    @Inject(method = "knockback", at = @At("HEAD"), cancellable = true)
+    private void mutagen$noKnockback(double strength, double x, double z, CallbackInfo ci) {
+        if ((Object) this instanceof Player player && net.krona.mutagen.mutation.BlockBody.settled(player)) {
+            ci.cancel();
+        }
+    }
+
     /** Apply the attacker's traits, such as bee venom, when they hit a mob. */
     @Inject(method = "actuallyHurt", at = @At("HEAD"))
     private void mutagen$melee(DamageSource source, float amount, CallbackInfo ci) {
         Mutation.onDamaged((LivingEntity) (Object) this, source);
+    }
+
+    /** Traits may change an effect before it applies, such as longer potions for the witch (0.3). */
+    @org.spongepowered.asm.mixin.injection.ModifyVariable(method = "addEffect(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)Z",
+            at = @At("HEAD"), argsOnly = true)
+    private MobEffectInstance mutagen$modifyEffect(MobEffectInstance instance) {
+        if ((Object) this instanceof Player player && !player.level().isClientSide) {
+            return Mutation.modifyEffect(player, instance);
+        }
+        return instance;
     }
 
     @Inject(method = "canBeAffected", at = @At("HEAD"), cancellable = true)

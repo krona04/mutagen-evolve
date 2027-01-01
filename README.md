@@ -8,14 +8,14 @@
 
 > ⚠️ **EARLY DEVELOPMENT WARNING**
 >
-> This mod is currently in **Early Access (v0.2.2)**. Features are subject to change and bugs may occur.
+> This mod is currently in **Early Access (v0.3)**. Features are subject to change and bugs may occur.
 >
 > * **Minecraft 1.21.1:** Fabric & NeoForge
 > * **Java:** 21
 
 ## 📖 About
 
-**Mutagen** adds 12 mob strains to Minecraft. Collect samples, research them in the lab, and transform through five stages. Each form has its own abilities and weaknesses.
+**Mutagen** adds 25 mob strains to Minecraft. Collect samples, research them in the lab, and transform through five stages. Each form has its own abilities and weaknesses. Rushed doses wear down your stability, and at zero the creature breaks out; the Med Capsule and suppressors keep it in check.
 
 ## 📦 Installation
 

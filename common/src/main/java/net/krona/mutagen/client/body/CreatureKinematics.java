@@ -7,7 +7,7 @@ public final class CreatureKinematics {
     public static boolean nonHuman(String strain) {
         return switch (strain) {
             case "wolf", "cat", "spider", "cave_spider", "creeper", "guardian", "bee", "phantom", "blaze",
-                    "slime", "magma_cube" -> true;
+                    "slime", "magma_cube", "fox", "goat", "axolotl", "shulker" -> true;
             default -> false;
         };
     }
@@ -67,10 +67,10 @@ public final class CreatureKinematics {
             double horizontal = Math.sqrt(dx * dx + dz * dz);
             double speed = Math.sqrt(dx * dx + dy * dy + dz * dz);
             boolean directional = nonHuman(strain) && !strain.equals("creeper") && !strain.equals("blaze")
-                    && !strain.equals("slime") && !strain.equals("magma_cube");
+                    && !strain.equals("slime") && !strain.equals("magma_cube") && !strain.equals("shulker");
             float desired = directional && horizontal > 0.005
                     ? (float)Math.toDegrees(Math.atan2(-dx, dz)) : lookYaw;
-            bodyYaw = turn(bodyYaw, desired, strain.equals("wolf") || strain.equals("cat") ? 10 : 7);
+            bodyYaw = turn(bodyYaw, desired, strain.equals("wolf") || strain.equals("cat") || strain.equals("fox") ? 10 : 7);
             if (!directional) bodyYaw = lookYaw;
 
             boolean flyingBody = strain.equals("phantom") || strain.equals("bee");
@@ -86,7 +86,7 @@ public final class CreatureKinematics {
             float targetWalk = ground && !water ? (float)Math.min(1, horizontal * 4) : 0;
             walkSpeed += (targetWalk - walkSpeed) * 0.4F;
             float stride = switch (strain) {
-                case "wolf", "cat" -> 1.3F;
+                case "wolf", "cat", "fox", "goat" -> 1.3F;
                 case "spider", "cave_spider" -> 1.15F;
                 case "creeper" -> 1.2F;
                 default -> 1;

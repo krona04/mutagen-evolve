@@ -132,5 +132,27 @@
   "vision": {
     "shader": "minecraft:shaders/post/invert.json",
     "from_stage": "manifestation"
+  },
+  "stability": {
+    "losses": 1.5,
+    "recovery": 0.8,
+    "breakdown": [
+      {
+        "effect": "minecraft:blindness"
+      }
+    ],
+    "outbursts": [
+      {
+        "type": "teleport",
+        "chance": 0.35,
+        "radius": 16
+      },
+      {
+        "type": "pulse",
+        "chance": 0.2,
+        "radius": 3,
+        "damage": 4
+      }
+    ]
   }
 }

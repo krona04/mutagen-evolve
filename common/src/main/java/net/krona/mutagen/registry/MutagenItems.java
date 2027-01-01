@@ -45,6 +45,16 @@ public final class MutagenItems {
     public static final RegistrySupplier<Item> STABILIZER = ITEMS.register("stabilizer",
             () -> new StabilizerItem(new Item.Properties().stacksTo(16)));
 
+    public static final RegistrySupplier<Item> FLARE_SUPPRESSOR = ITEMS.register("flare_suppressor",
+            () -> new net.krona.mutagen.item.SuppressorItem(new Item.Properties().stacksTo(16), "flare",
+                    () -> MutagenEffects.FLARE_SUPPRESSION));
+    public static final RegistrySupplier<Item> BREAKDOWN_SUPPRESSOR = ITEMS.register("breakdown_suppressor",
+            () -> new net.krona.mutagen.item.SuppressorItem(new Item.Properties().stacksTo(16), "breakdown",
+                    () -> MutagenEffects.BREAKDOWN_SUPPRESSION));
+    public static final RegistrySupplier<Item> OVERDOSE_SUPPRESSOR = ITEMS.register("overdose_suppressor",
+            () -> new net.krona.mutagen.item.SuppressorItem(new Item.Properties().stacksTo(16), "overdose",
+                    () -> MutagenEffects.OVERDOSE_SUPPRESSION));
+
     public static final RegistrySupplier<Item> CARRIER_FLUID = ITEMS.register("carrier_fluid",
             () -> new Item(new Item.Properties().stacksTo(16)));
 
@@ -67,6 +77,9 @@ public final class MutagenItems {
                         output.accept(SERUM.get());
                         output.accept(REVERSAL_SERUM.get());
                         output.accept(STABILIZER.get());
+                        output.accept(FLARE_SUPPRESSOR.get());
+                        output.accept(BREAKDOWN_SUPPRESSOR.get());
+                        output.accept(OVERDOSE_SUPPRESSOR.get());
                         output.accept(CARRIER_FLUID.get());
                         output.accept(MUTAGEN_BASE.get());
                         output.accept(CATALYST.get());
@@ -74,6 +87,7 @@ public final class MutagenItems {
                         output.accept(MutagenBlocks.CENTRIFUGE_ITEM.get());
                         output.accept(MutagenBlocks.SYNTHESIZER_ITEM.get());
                         output.accept(MutagenBlocks.SEQUENCER_ITEM.get());
+                        output.accept(MutagenBlocks.MED_CAPSULE_ITEM.get());
                     })));
 
     private MutagenItems() {
